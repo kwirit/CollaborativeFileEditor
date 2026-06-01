@@ -1,0 +1,14 @@
+server:
+  port: ${PORT:8083}
+
+spring:
+  application:
+    name: collaboration-service
+  r2dbc:
+    url: ${DB_URL:r2dbc:postgresql://localhost:5432/collab_collaboration}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}

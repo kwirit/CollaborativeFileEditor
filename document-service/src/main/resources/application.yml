@@ -1,0 +1,10 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: document-service
+  r2dbc:
+    url: ${DB_URL:r2dbc:postgresql://localhost:5432/collab_documents}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}

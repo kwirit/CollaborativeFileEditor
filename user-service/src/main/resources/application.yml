@@ -1,0 +1,10 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: user-service
+  r2dbc:
+    url: ${DB_URL:r2dbc:postgresql://localhost:5432/collab_users}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}

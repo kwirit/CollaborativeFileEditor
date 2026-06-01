@@ -1,0 +1,8 @@
+rootProject.name = 'CollaborativeFileEditor'
+
+include 'common'
+include 'api-gateway'
+include 'user-service'
+include 'document-service'
+include 'collaboration-service'
+include 'storage-service'

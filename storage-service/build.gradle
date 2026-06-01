@@ -1,0 +1,7 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'software.amazon.awssdk:s3-transfer-manager:2.30.0'
+    implementation 'software.amazon.awssdk:s3:2.30.0'
+
+    implementation project(':common')
+}
