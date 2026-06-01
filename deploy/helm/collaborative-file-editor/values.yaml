@@ -1,0 +1,60 @@
+global:
+  imageRegistry: ghcr.io
+  imageTag: latest
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: traefik
+  host: collab.example.com
+
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: postgres
+
+redis:
+  enabled: true
+  auth:
+    enabled: false
+
+minio:
+  enabled: true
+  auth:
+    rootUser: minioadmin
+    rootPassword: minioadmin
+  buckets:
+    - name: collab-files
+
+services:
+  api-gateway:
+    enabled: true
+    replicaCount: 1
+    port: 8080
+
+  user-service:
+    enabled: true
+    replicaCount: 1
+    port: 8081
+    db:
+      name: collab_users
+
+  document-service:
+    enabled: true
+    replicaCount: 1
+    port: 8082
+    db:
+      name: collab_documents
+
+  collaboration-service:
+    enabled: true
+    replicaCount: 1
+    port: 8083
+    db:
+      name: collab_collaboration
+
+  storage-service:
+    enabled: true
+    replicaCount: 1
+    port: 8084
+    bucket: collab-files
