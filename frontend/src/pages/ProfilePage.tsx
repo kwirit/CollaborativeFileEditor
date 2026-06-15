@@ -10,7 +10,8 @@ export default function ProfilePage() {
     navigate('/login', { replace: true })
   }
 
-  if (!user) return <div className="page"><p>Loading...</p></div>
+  if (!user) return <div className="page"><p>Пользователь не загружен</p></div>
+  // if (!user) return <div className="page"><p>Loading...</p></div>
 
   return (
     <div className="page">

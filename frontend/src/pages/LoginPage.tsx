@@ -20,7 +20,7 @@ export default function LoginPage() {
     try {
       const res = await login({ email, password })
       setToken(res.token)
-      navigate('/profile', { replace: true })
+      navigate('/documents', { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message || 'Invalid credentials')

@@ -41,3 +41,11 @@ export function apiPost<T>(path: string, body: unknown, token?: string) {
 export function apiGet<T>(path: string, token?: string) {
   return request<T>('GET', path, undefined, token)
 }
+
+export function apiPut<T>(path: string, body: unknown, token?: string) {
+  return request<T>('PUT', path, body, token)
+}
+
+export function apiDelete(path: string, token?: string) {
+  return request<void>('DELETE', path, undefined, token)
+}
