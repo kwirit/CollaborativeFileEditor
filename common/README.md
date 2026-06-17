@@ -8,16 +8,19 @@
 
 ## Содержимое
 
-- `EditOperation` — операция редактирования (insert/delete)
+- `JwtUtil` — генерация и валидация JWT (используется во всех сервисах)
+- `UserDto` — профиль пользователя для межсервисного общения
+- `EditOperation` — операция редактирования (INSERT/DELETE)
+- `OperationType` — enum типов операций
 - `CursorPosition` — позиция курсора пользователя
-- `MessageType` — типы WebSocket-сообщений (EDIT, CURSOR, ACK, PING, PONG)
 - `FileRef` — ссылка на файл в S3
-- Jackson-конфигурация для сериализации/десериализации
+- `MessageType` — типы WebSocket-сообщений (EDIT, CURSOR, ACK, PING, PONG, DOC_UPDATE, CURSOR_SYNC)
 
 ## Технологии
 
 - Spring WebFlux (только реактивные утилиты)
 - Jackson
+- JJWT (io.jsonwebtoken)
 
 ## Коммуникация
 
