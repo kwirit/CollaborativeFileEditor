@@ -8,8 +8,6 @@ spring:
     url: ${DB_URL:r2dbc:postgresql://localhost:5432/collab_users}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
-    init:
-      mode: always
 
 jwt:
   secret: ${JWT_SECRET:dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGRldmVsb3BtZW50IHB1cnBvc2VzIG9ubHk=}

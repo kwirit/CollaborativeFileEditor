@@ -1,13 +1,15 @@
 package org.example.collaborativefileeditor.userservice.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.domain.Persistable;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Table("users")
-public class User {
+public class User implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -16,7 +18,12 @@ public class User {
     private String passwordHash;
     private Instant createdAt;
 
-    public User() {}
+    @Transient
+    private boolean isNew;
+
+    public User() {
+        this.isNew = true;
+    }
 
     public User(UUID id, String username, String email, String passwordHash, Instant createdAt) {
         this.id = id;
@@ -24,10 +31,16 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
+        this.isNew = true;
     }
 
+    @Override
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+
+    @Override
+    public boolean isNew() { return isNew; }
+    public void setNew(boolean isNew) { this.isNew = isNew; }
 
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
