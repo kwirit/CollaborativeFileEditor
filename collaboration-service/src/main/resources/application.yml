@@ -4,11 +4,16 @@ server:
 spring:
   application:
     name: collaboration-service
-  r2dbc:
-    url: ${DB_URL:r2dbc:postgresql://localhost:5432/collab_collaboration}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+  main:
+    allow-bean-definition-overriding: true
+
+document-service:
+  url: ${DOCUMENT_SERVICE_URL:http://localhost:8082}
+
+jwt:
+  secret: ${JWT_SECRET:dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGRldmVsb3BtZW50IHB1cnBvc2VzIG9ubHk=}
+  expiration: ${JWT_EXPIRATION:86400000}
