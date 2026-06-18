@@ -1,8 +1,11 @@
 package org.example.collaborativefileeditor.userservice.service;
 
+import org.example.collaborativefileeditor.common.security.JwtUtil;
 import org.example.collaborativefileeditor.userservice.dto.*;
 import org.example.collaborativefileeditor.userservice.model.User;
 import org.example.collaborativefileeditor.userservice.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,11 +57,18 @@ public class UserService {
     }
 
     public Mono<TokenResponse> login(LoginRequest request) {
+        Logger log = LoggerFactory.getLogger(UserService.class);
         return userRepository.findByEmail(request.email())
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials")))
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn("LOGIN: user not found by email: {}", request.email());
+                    return Mono.error(
+                            new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+                }))
                 .flatMap(user -> {
-                    if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+                    log.info("LOGIN: found user {}, hash={}", user.getEmail(), user.getPasswordHash());
+                    boolean matches = passwordEncoder.matches(request.password(), user.getPasswordHash());
+                    log.info("LOGIN: password matches={}", matches);
+                    if (!matches) {
                         return Mono.error(
                                 new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
                     }
