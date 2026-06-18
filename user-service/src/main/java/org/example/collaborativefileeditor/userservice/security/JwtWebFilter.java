@@ -50,7 +50,7 @@ public class JwtWebFilter implements WebFilter {
             return exchange.getResponse().setComplete();
         }
 
-        String token = authHeader.substring(7);
+        String token = authHeader.substring(7).trim();
         return jwtUtil.validateToken(token)
                 .flatMap(userId -> {
                     log.debug("JwtWebFilter: token valid for userId={}", userId);
