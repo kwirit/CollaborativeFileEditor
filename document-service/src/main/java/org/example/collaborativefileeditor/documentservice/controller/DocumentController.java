@@ -57,7 +57,7 @@ public class DocumentController {
                                           @RequestBody CreateDocumentRequest request,
                                           ServerWebExchange exchange) {
         UUID userId = JwtWebFilter.getUserId(exchange);
-        return documentService.update(id, request.title(), userId);
+        return documentService.update(id, request.title(), request.content(), userId);
     }
 
     @PostMapping("/{id}/versions")

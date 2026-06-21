@@ -45,15 +45,16 @@ public class DocumentService {
     public Mono<DocumentResponse> create(CreateDocumentRequest request, UUID ownerId) {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
+        String content = request.content() != null ? request.content() : "";
 
         Document doc = new Document(id, request.title() != null ? request.title() : "Untitled",
                 ownerId, 1, now, now);
 
-        DocumentVersion version = new DocumentVersion(null, id, "", 1, ownerId, now);
+        DocumentVersion version = new DocumentVersion(null, id, content, 1, ownerId, now);
 
         return documentRepository.save(doc)
                 .then(documentVersionRepository.save(version))
-                .thenReturn(toResponse(doc));
+                .thenReturn(toResponse(doc, content));
     }
 
     public Mono<DocumentResponse> getById(UUID id, UUID userId) {
@@ -61,7 +62,9 @@ public class DocumentService {
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
                 .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
-                .map(this::toResponse);
+                .flatMap(doc -> getContent(id, userId)
+                        .defaultIfEmpty("")
+                        .map(c -> toResponse(doc, c)));
     }
 
     public Mono<String> getContent(UUID id, UUID userId) {
@@ -76,7 +79,9 @@ public class DocumentService {
 
     public Flux<DocumentResponse> listForUser(UUID userId) {
         Flux<DocumentResponse> owned = documentRepository.findByOwnerIdOrderByUpdatedAtDesc(userId)
-                .map(this::toResponse);
+                .flatMap(doc -> getContent(doc.getId(), userId)
+                        .defaultIfEmpty("")
+                        .map(c -> toResponse(doc, c)));
         Flux<DocumentResponse> shared = collaboratorRepository.findByUserId(userId)
                 .collectList()
                 .flatMapMany(collaborators -> {
@@ -85,13 +90,15 @@ public class DocumentService {
                             .collect(Collectors.toList());
                     if (docIds.isEmpty()) return Flux.empty();
                     return documentRepository.findByIdIn(docIds)
-                            .map(this::toResponse);
+                            .flatMap(doc -> getContent(doc.getId(), userId)
+                                    .defaultIfEmpty("")
+                                    .map(c -> toResponse(doc, c)));
                 });
         return Flux.concat(owned, shared)
                 .distinct(DocumentResponse::id);
     }
 
-    public Mono<DocumentResponse> update(UUID id, String title, UUID userId) {
+    public Mono<DocumentResponse> update(UUID id, String title, String content, UUID userId) {
         return documentRepository.findById(id)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
@@ -99,9 +106,21 @@ public class DocumentService {
                 .flatMap(doc -> {
                     doc.setTitle(title);
                     doc.setUpdatedAt(Instant.now());
-                    return documentRepository.save(doc);
+                    Mono<Document> saveDoc = documentRepository.save(doc);
+                    if (content != null) {
+                        int nextVersion = doc.getCurrentVersion() + 1;
+                        Instant now = Instant.now();
+                        DocumentVersion version = new DocumentVersion(null, id, content, nextVersion, userId, now);
+                        doc.setCurrentVersion(nextVersion);
+                        return documentVersionRepository.save(version)
+                                .then(documentRepository.save(doc))
+                                .map(d -> d);
+                    }
+                    return saveDoc;
                 })
-                .map(this::toResponse);
+                .flatMap(doc -> getContent(id, userId)
+                        .defaultIfEmpty("")
+                        .map(c -> toResponse(doc, c)));
     }
 
     public Mono<DocumentVersionResponse> saveVersion(UUID documentId, String content, UUID createdBy) {
@@ -237,9 +256,9 @@ public class DocumentService {
                 .then();
     }
 
-    private DocumentResponse toResponse(Document doc) {
+    private DocumentResponse toResponse(Document doc, String content) {
         return new DocumentResponse(
-                doc.getId(), doc.getTitle(), doc.getOwnerId(),
+                doc.getId(), doc.getTitle(), content, doc.getOwnerId(),
                 doc.getCurrentVersion(), doc.getCreatedAt(), doc.getUpdatedAt());
     }
 }
