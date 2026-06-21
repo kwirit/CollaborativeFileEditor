@@ -130,6 +130,11 @@ button:disabled {
   background: #c0392b;
 }
 
+.page--wide {
+  align-items: flex-start;
+  padding-top: 2rem;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -380,4 +385,18 @@ button:disabled {
   font-size: 0.9rem;
   font-weight: 700;
   text-decoration: none;
+}
+
+.document-textarea {
+  width: 100%;
+  min-height: 400px;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  border: 1px solid #d7dce2;
+  outline: none;
+  resize: vertical;
+  tab-size: 2;
+  background: #fff;
 }
