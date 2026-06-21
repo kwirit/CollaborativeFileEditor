@@ -11,14 +11,6 @@ import { getMe } from '../api/auth'
 
 const TOKEN_KEY = 'auth_token'
 
-const MOCK_TOKEN = 'mock-token-for-testing'
-const MOCK_USER: UserResponse = {
-  id: 'guest-001',
-  username: 'Гость',
-  email: 'guest@example.com',
-  createdAt: new Date().toISOString(),
-}
-
 interface AuthContextValue {
   token: string | null
   user: UserResponse | null
@@ -31,7 +23,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() =>
-    localStorage.getItem(TOKEN_KEY) ?? MOCK_TOKEN,
+    localStorage.getItem(TOKEN_KEY),
   )
   const [user, setUser] = useState<UserResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -49,13 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!token) {
-      setUser(MOCK_USER)
-      setLoading(false)
-      return
-    }
-
-    if (token === MOCK_TOKEN) {
-      setUser(MOCK_USER)
+      setUser(null)
       setLoading(false)
       return
     }
@@ -63,7 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getMe(token)
       .then(setUser)
       .catch(() => {
-        setUser(MOCK_USER)
+        localStorage.removeItem(TOKEN_KEY)
+        setTokenState(null)
+        setUser(null)
       })
       .finally(() => setLoading(false))
   }, [token])
