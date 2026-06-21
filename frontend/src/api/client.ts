@@ -28,6 +28,10 @@ async function request<T>(
 
   if (!res.ok) {
     const text = await res.text().catch(() => 'Unknown error')
+    if (res.status === 401) {
+      localStorage.removeItem('auth_token')
+      window.location.href = '/login'
+    }
     throw new ApiError(res.status, text)
   }
 
