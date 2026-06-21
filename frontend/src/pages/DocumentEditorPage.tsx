@@ -189,8 +189,15 @@ export default function DocumentEditorPage() {
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
       const sel = window.getSelection()
+      if (sel?.rangeCount) {
+        let node = sel.getRangeAt(0).startContainer
+        while (node && node !== editorRef.current) {
+          if ((node as HTMLElement).tagName === 'LI') return
+          node = node.parentNode
+        }
+      }
+      e.preventDefault()
       if (sel && sel.rangeCount) {
         const range = sel.getRangeAt(0)
         range.deleteContents()
