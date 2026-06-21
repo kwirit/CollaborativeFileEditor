@@ -13,4 +13,5 @@ public interface DocumentVersionRepository extends ReactiveCrudRepository<Docume
     Mono<DocumentVersion> findTopByDocumentIdOrderByVersionDesc(UUID documentId);
     Flux<DocumentVersion> findByDocumentIdOrderByVersionDesc(UUID documentId);
     Mono<DocumentVersion> findByDocumentIdAndVersion(UUID documentId, int version);
+    Mono<Void> deleteByDocumentId(UUID documentId);
 }

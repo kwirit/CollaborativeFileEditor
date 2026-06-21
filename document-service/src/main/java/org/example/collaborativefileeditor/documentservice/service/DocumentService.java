@@ -249,6 +249,28 @@ public class DocumentService {
                         }));
     }
 
+    public Mono<Void> delete(UUID id, UUID userId) {
+        return documentRepository.findById(id)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> {
+                    if (!doc.getOwnerId().equals(userId)) {
+                        return Mono.error(new ResponseStatusException(
+                                HttpStatus.FORBIDDEN, "Only owner can delete document"));
+                    }
+                    return documentVersionRepository.findByDocumentIdOrderByVersionDesc(id)
+                            .collectList()
+                            .flatMap(documentVersionRepository::deleteAll)
+                            .then(collaboratorRepository.findByDocumentId(id)
+                                    .collectList()
+                                    .flatMap(collaboratorRepository::deleteAll))
+                            .then(documentFileRepository.findByDocumentIdOrderByUploadedAtDesc(id)
+                                    .collectList()
+                                    .flatMap(documentFileRepository::deleteAll))
+                            .then(documentRepository.deleteById(id));
+                });
+    }
+
     private Mono<Void> checkAccess(Document doc, UUID userId) {
         if (doc.getOwnerId().equals(userId)) {
             return Mono.empty();

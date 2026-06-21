@@ -141,4 +141,11 @@ public class DocumentController {
         UUID userId = JwtWebFilter.getUserId(exchange);
         return documentService.detachFile(id, fileId, userId);
     }
+
+    @DeleteMapping("/{id}")
+    public Mono<Void> delete(@PathVariable UUID id,
+                              ServerWebExchange exchange) {
+        UUID userId = JwtWebFilter.getUserId(exchange);
+        return documentService.delete(id, userId);
+    }
 }

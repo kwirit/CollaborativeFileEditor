@@ -75,6 +75,15 @@ function execFormat(command: string, val?: string) {
   document.getElementById('editor-content')?.focus()
 }
 
+function normalizeHtml(html: string): string {
+  if (!html) return '<br>'
+  const s = html
+    .replace(/<\/?(?:p|div)>/gi, '')
+    .replace(/(?:<br\s*\/?>\s*){3,}/gi, '<br><br>')
+    .trim()
+  return s || '<br>'
+}
+
 export default function DocumentEditorPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -94,11 +103,12 @@ export default function DocumentEditorPage() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
 
   const loadContent = useCallback((html: string) => {
-    contentRef.current = html
-    prevRef.current = html
+    const normalized = normalizeHtml(html)
+    contentRef.current = normalized
+    prevRef.current = normalized
     if (editorRef.current) {
       applyingRef.current = true
-      editorRef.current.innerHTML = html
+      editorRef.current.innerHTML = normalized
       applyingRef.current = false
     }
   }, [])
@@ -172,12 +182,12 @@ export default function DocumentEditorPage() {
 
   const handleInput = useCallback(() => {
     if (applyingRef.current || !wsRef.current || !editorRef.current) return
-    const val = editorRef.current.innerHTML
-    const ops = diff(prevRef.current, val)
+    const raw = editorRef.current.innerHTML
+    const ops = diff(prevRef.current, raw)
     if (ops.length > 0) {
       wsRef.current.send(JSON.stringify({ type: 'EDIT', version: versionRef.current, ops }))
-      prevRef.current = val
-      contentRef.current = val
+      prevRef.current = raw
+      contentRef.current = raw
       setSaveState('saving')
     }
   }, [])
@@ -190,17 +200,7 @@ export default function DocumentEditorPage() {
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      const sel = window.getSelection()
-      if (sel && sel.rangeCount) {
-        const range = sel.getRangeAt(0)
-        range.deleteContents()
-        const br = document.createElement('br')
-        range.insertNode(br)
-        range.setStartAfter(br)
-        range.collapse(true)
-        sel.removeAllRanges()
-        sel.addRange(range)
-      }
+      document.execCommand('insertLineBreak', false)
     }
   }, [])
 

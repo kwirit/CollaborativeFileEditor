@@ -94,7 +94,7 @@ public class CollaborationService {
                         String docUpdate = objectMapper.writeValueAsString(
                                 new CollaborationMessage("DOC_UPDATE", newVersion, opsToApply,
                                         null, null, userId, updatedContent));
-                        sessionManager.broadcastAll(docId, docUpdate);
+                        sessionManager.broadcast(docId, docUpdate, userId);
 
                         String ack = objectMapper.writeValueAsString(
                                 new CollaborationMessage("ACK", newVersion, null, null, null, null, null));
