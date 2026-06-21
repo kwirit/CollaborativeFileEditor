@@ -78,8 +78,7 @@ export default function DocumentsListPage() {
           <p className="eyebrow">Workspace</p>
           <h2>Выберите файл или создайте новый документ</h2>
           <p>
-            Быстрый список документов с поиском, статусами синхронизации и mock fallback
-            для backend-эндпоинтов.
+            Быстрый список документов с поиском и статусами синхронизации.
           </p>
         </div>
         <Link className="btn btn--primary" to="/documents/new">
@@ -97,10 +96,7 @@ export default function DocumentsListPage() {
               placeholder="Название или текст документа"
             />
           </label>
-          <div className="sync-pill">
-            <span className="status-dot" />
-            mock /api/documents
-          </div>
+
         </div>
 
         {error && <p className="inline-error">{error}</p>}
