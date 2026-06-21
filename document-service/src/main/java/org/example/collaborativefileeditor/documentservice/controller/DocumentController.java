@@ -72,6 +72,21 @@ public class DocumentController {
                 });
     }
 
+    @GetMapping("/{id}/versions")
+    public Flux<DocumentVersionResponse> getVersionHistory(@PathVariable UUID id,
+                                                            ServerWebExchange exchange) {
+        UUID userId = JwtWebFilter.getUserId(exchange);
+        return documentService.getVersionHistory(id, userId);
+    }
+
+    @GetMapping("/{id}/versions/{version}")
+    public Mono<DocumentVersionResponse> getVersion(@PathVariable UUID id,
+                                                      @PathVariable int version,
+                                                      ServerWebExchange exchange) {
+        UUID userId = JwtWebFilter.getUserId(exchange);
+        return documentService.getVersion(id, version, userId);
+    }
+
     @GetMapping(value = "/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<DocumentEvent> streamEvents(@PathVariable UUID id,
                                              ServerWebExchange exchange) {

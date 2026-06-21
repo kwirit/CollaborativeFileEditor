@@ -114,7 +114,9 @@ services:
         SERVICE_NAME: storage-service
     environment:
       PORT: 8084
+      JAVA_TOOL_OPTIONS: "-Daws.requestChecksumCalculation=WHEN_REQUIRED"
       S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: collab-files

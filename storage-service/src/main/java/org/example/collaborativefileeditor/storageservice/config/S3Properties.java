@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class S3Properties {
 
     private String endpoint = "http://localhost:9000";
+    private String publicEndpoint = "http://localhost:9000";
     private String region = "us-east-1";
     private String accessKey = "minioadmin";
     private String secretKey = "minioadmin";
@@ -13,6 +14,8 @@ public class S3Properties {
 
     public String getEndpoint() { return endpoint; }
     public void setEndpoint(String endpoint) { this.endpoint = endpoint; }
+    public String getPublicEndpoint() { return publicEndpoint; }
+    public void setPublicEndpoint(String publicEndpoint) { this.publicEndpoint = publicEndpoint; }
     public String getRegion() { return region; }
     public void setRegion(String region) { this.region = region; }
     public String getAccessKey() { return accessKey; }

@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiDelete } from './client'
+import { apiGet, apiDelete } from './client'
 
 export interface FileRef {
   key: string

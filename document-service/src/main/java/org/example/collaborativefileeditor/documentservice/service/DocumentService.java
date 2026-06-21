@@ -120,8 +120,30 @@ public class DocumentService {
                     return documentVersionRepository.save(version)
                             .flatMap(savedVersion -> documentRepository.save(doc)
                                     .thenReturn(new DocumentVersionResponse(
-                                            savedVersion.getId(), nextVersion, now)));
+                                            savedVersion.getId(), nextVersion, content, now)));
                 });
+    }
+
+    public Flux<DocumentVersionResponse> getVersionHistory(UUID documentId, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMapMany(doc -> checkAccess(doc, userId).thenMany(
+                        documentVersionRepository.findByDocumentIdOrderByVersionDesc(documentId)
+                                .map(v -> new DocumentVersionResponse(
+                                        v.getId(), v.getVersion(), v.getContent(), v.getCreatedAt()))
+                ));
+    }
+
+    public Mono<DocumentVersionResponse> getVersion(UUID documentId, int version, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+                .flatMap(doc -> documentVersionRepository.findByDocumentIdAndVersion(documentId, version))
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Version not found")))
+                .map(v -> new DocumentVersionResponse(v.getId(), v.getVersion(), v.getContent(), v.getCreatedAt()));
     }
 
     public Mono<CollaboratorResponse> addCollaborator(UUID documentId, UUID userId, String role, UUID requesterId) {

@@ -1,8 +1,11 @@
 package org.example.collaborativefileeditor.storageservice.config;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -31,6 +34,7 @@ public class S3Config {
                 .build();
     }
 
+    @Primary
     @Bean
     public S3Presigner s3Presigner(S3Properties props) {
         return S3Presigner.builder()
@@ -38,6 +42,23 @@ public class S3Config {
                 .region(Region.of(props.getRegion()))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(props.getAccessKey(), props.getSecretKey())))
+                .serviceConfiguration(S3Configuration.builder()
+                        .pathStyleAccessEnabled(true)
+                        .build())
+                .build();
+    }
+
+    @Bean
+    @Qualifier("externalS3Presigner")
+    public S3Presigner externalS3Presigner(S3Properties props) {
+        return S3Presigner.builder()
+                .endpointOverride(URI.create(props.getPublicEndpoint()))
+                .region(Region.of(props.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(props.getAccessKey(), props.getSecretKey())))
+                .serviceConfiguration(S3Configuration.builder()
+                        .pathStyleAccessEnabled(true)
+                        .build())
                 .build();
     }
 
@@ -47,4 +68,6 @@ public class S3Config {
                 .s3Client(s3AsyncClient)
                 .build();
     }
+
+
 }

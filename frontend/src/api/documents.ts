@@ -226,3 +226,18 @@ export function attachFile(id: string, data: AttachFileRequest, token: string): 
 export function detachFile(id: string, fileId: number, token: string): Promise<void> {
   return apiDelete(`/documents/${id}/files/${fileId}`, token)
 }
+
+export interface VersionInfo {
+  id: number
+  version: number
+  content: string
+  createdAt: string
+}
+
+export function getVersions(id: string, token: string): Promise<VersionInfo[]> {
+  return apiGet<VersionInfo[]>(`/documents/${id}/versions`, token)
+}
+
+export function getVersion(id: string, version: number, token: string): Promise<VersionInfo> {
+  return apiGet<VersionInfo>(`/documents/${id}/versions/${version}`, token)
+}

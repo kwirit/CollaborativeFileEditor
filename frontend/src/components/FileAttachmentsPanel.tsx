@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 
 interface FileAttachmentsPanelProps {
   documentId: string
+  onFileContent?: (text: string, fileName: string) => void
 }
 
 function formatSize(bytes: number): string {
@@ -13,7 +14,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export default function FileAttachmentsPanel({ documentId }: FileAttachmentsPanelProps) {
+export default function FileAttachmentsPanel({ documentId, onFileContent }: FileAttachmentsPanelProps) {
   const { token } = useAuth()
   const [files, setFiles] = useState<FileAttachment[]>([])
   const [loading, setLoading] = useState(true)
@@ -43,6 +44,10 @@ export default function FileAttachmentsPanel({ documentId }: FileAttachmentsPane
         mimeType: fileRef.mimeType,
       }, token)
       load()
+      if (onFileContent && file.type.startsWith('text/')) {
+        const text = await file.text()
+        onFileContent(text, file.name)
+      }
     } catch {
       alert('Ошибка загрузки файла')
     } finally {

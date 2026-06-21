@@ -18,8 +18,6 @@ interface RemoteCursor {
   color: string
 }
 
-const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c']
-
 function diff(oldStr: string, newStr: string): EditOp[] {
   let start = 0
   while (
@@ -189,6 +187,23 @@ export default function DocumentEditorPage() {
     wsRef.current.send(JSON.stringify({ type: 'CURSOR', position: getTextOffset(editorRef.current) }))
   }, [])
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount) {
+        const range = sel.getRangeAt(0)
+        range.deleteContents()
+        const br = document.createElement('br')
+        range.insertNode(br)
+        range.setStartAfter(br)
+        range.collapse(true)
+        sel.removeAllRanges()
+        sel.addRange(range)
+      }
+    }
+  }, [])
+
   const handleFormat = useCallback((cmd: string, val?: string) => {
     editorRef.current?.focus()
     execFormat(cmd, val)
@@ -212,6 +227,7 @@ export default function DocumentEditorPage() {
       return () => clearTimeout(timer)
     }
   }, [saveState, handleSave])
+
 
   const cursorBadges = cursors.map(c => (
     <span key={c.userId} className="remote-cursor-badge" style={{ color: c.color }}>
@@ -286,6 +302,16 @@ export default function DocumentEditorPage() {
           1. list
         </button>
         <div className="fmt-right">
+          <button className="fmt-btn" onClick={() => {
+            const blob = new Blob([contentRef.current], { type: 'text/plain' })
+            const a = document.createElement('a')
+            a.href = URL.createObjectURL(blob)
+            a.download = docTitle ? `${docTitle}.txt` : 'document.txt'
+            a.click()
+            URL.revokeObjectURL(a.href)
+          }} title="Скачать файл">
+            ⬇
+          </button>
           <button className="fmt-btn" onClick={handleSave} title="Сохранить">
             💾
           </button>
@@ -305,13 +331,18 @@ export default function DocumentEditorPage() {
             contentEditable
             suppressContentEditableWarning
             onInput={handleInput}
+            onKeyDown={handleKeyDown}
             onMouseUp={handleCursorMove}
             onKeyUp={handleCursorMove}
             onClick={handleCursorMove}
           />
         </div>
         <aside className="editor-sidebar">
-          {id && <FileAttachmentsPanel documentId={id} />}
+          {id && <FileAttachmentsPanel documentId={id} onFileContent={(text, _name) => {
+            const html = `<p>${text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`
+            loadContent(html)
+            handleSave()
+          }} />}
         </aside>
       </div>
     </div>
