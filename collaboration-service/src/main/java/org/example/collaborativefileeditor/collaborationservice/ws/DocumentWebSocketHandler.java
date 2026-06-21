@@ -2,10 +2,12 @@ package org.example.collaborativefileeditor.collaborationservice.ws;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.collaborativefileeditor.collaborationservice.service.CollaborationService;
+import org.example.collaborativefileeditor.collaborationservice.service.DocumentServiceClient;
 import org.example.collaborativefileeditor.collaborationservice.session.SessionManager;
 import org.example.collaborativefileeditor.common.security.JwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.WebSocketMessage;
@@ -19,15 +21,18 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(DocumentWebSocketHandler.class);
 
     private final CollaborationService collaborationService;
+    private final DocumentServiceClient documentClient;
     private final SessionManager sessionManager;
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
 
     public DocumentWebSocketHandler(CollaborationService collaborationService,
+                                    DocumentServiceClient documentClient,
                                     SessionManager sessionManager,
                                     JwtUtil jwtUtil,
                                     ObjectMapper objectMapper) {
         this.collaborationService = collaborationService;
+        this.documentClient = documentClient;
         this.sessionManager = sessionManager;
         this.jwtUtil = jwtUtil;
         this.objectMapper = objectMapper;
@@ -49,19 +54,40 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
 
             sessionManager.register(docId, uid, sink::tryEmitNext);
 
-            Mono<Void> input = session.receive()
-                    .map(WebSocketMessage::getPayloadAsText)
-                    .flatMap(text -> handleMessage(session, docId, uid, text, token, sink))
-                    .then();
+            return documentClient.getContent(UUID.fromString(docId), token)
+                    .flatMap(content -> {
+                        collaborationService.updateContent(docId, content);
+                        return documentClient.getCurrentVersion(UUID.fromString(docId), token)
+                                .map(version -> {
+                                    collaborationService.updateVersion(docId, version);
+                                    return new DocumentState(content, version);
+                                });
+                    })
+                    .defaultIfEmpty(new DocumentState("", 0))
+                    .flatMap(state -> {
+                        try {
+                            String docState = objectMapper.writeValueAsString(
+                                    new CollaborationMessage("DOC_STATE", state.version, null,
+                                            null, null, null, state.content));
+                            sink.tryEmitNext(docState);
+                        } catch (Exception e) {
+                            log.error("Failed to send initial state", e);
+                        }
 
-            Mono<Void> output = session.send(
-                    sink.asFlux().map(session::textMessage)
-            );
+                        Mono<Void> input = session.receive()
+                                .map(WebSocketMessage::getPayloadAsText)
+                                .flatMap(text -> handleMessage(session, docId, uid, text, token, sink))
+                                .then();
 
-            return Mono.when(input, output)
-                    .doFinally(sig -> {
-                        log.info("Session closed: doc={} user={}", docId, uid);
-                        sessionManager.unregister(docId, uid);
+                        Mono<Void> output = session.send(
+                                sink.asFlux().map(session::textMessage)
+                        );
+
+                        return Mono.when(input, output)
+                                .doFinally(sig -> {
+                                    log.info("Session closed: doc={} user={}", docId, uid);
+                                    sessionManager.unregister(docId, uid);
+                                });
                     });
         }).onErrorResume(e -> {
             log.warn("JWT validation failed: {}", e.getMessage());
@@ -115,4 +141,6 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
         }
         return null;
     }
+
+    private record DocumentState(String content, int version) {}
 }

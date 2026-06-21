@@ -11,5 +11,12 @@ public record CollaborationMessage(
         List<EditOperation> ops,
         Integer position,
         List<CursorPosition> cursors,
-        String byUser
-) {}
+        String byUser,
+        String content
+) {
+
+    public CollaborationMessage(String type, Integer version, List<EditOperation> ops,
+                                Integer position, List<CursorPosition> cursors, String byUser) {
+        this(type, version, ops, position, cursors, byUser, null);
+    }
+}

@@ -30,5 +30,25 @@ public class DocumentServiceClient {
                 .then();
     }
 
+    public Mono<String> getContent(UUID docId, String jwt) {
+        return webClient.get()
+                .uri("/api/documents/{id}/content", docId)
+                .header("Authorization", "Bearer " + jwt)
+                .retrieve()
+                .bodyToMono(String.class)
+                .defaultIfEmpty("");
+    }
+
+    public Mono<Integer> getCurrentVersion(UUID docId, String jwt) {
+        return webClient.get()
+                .uri("/api/documents/{id}", docId)
+                .header("Authorization", "Bearer " + jwt)
+                .retrieve()
+                .bodyToMono(DocumentInfo.class)
+                .map(DocumentInfo::currentVersion);
+    }
+
     private record SaveVersionBody(String content) {}
+
+    private record DocumentInfo(int currentVersion) {}
 }
