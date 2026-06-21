@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Collab Editor</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: #f0f2f5; height: 100vh; }
+  #app { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+  #toolbar {
+    background: #fff; border-radius: 8px; padding: 12px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1); margin-bottom: 8px;
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  }
+  #toolbar input, #toolbar button { padding: 6px 10px; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; }
+  #toolbar button { background: #1a73e8; color: #fff; border: none; cursor: pointer; font-weight: 500; min-width: 80px; }
+  #toolbar button:disabled { opacity: .5; cursor: not-allowed; }
+  #toolbar .sep { width: 1px; height: 24px; background: #ddd; }
+  #status { font-size: 13px; color: #666; padding: 4px 8px; border-radius: 4px; background: #f5f5f5; }
+  #status.online { background: #e6f4ea; color: #137333; }
+  #status.offline { background: #fce8e6; color: #c5221f; }
+  #version { font-size: 13px; color: #666; }
+  #cursor-badge { font-size: 12px; color: #666; display: flex; gap: 8px; flex-wrap: wrap; }
+
+  #editor-wrap {
+    position: relative; background: #fff; border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1); min-height: 400px;
+  }
+  #editor {
+    width: 100%; min-height: 400px; padding: 16px; font-size: 15px;
+    line-height: 1.6; font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    border: none; outline: none; resize: vertical; tab-size: 2;
+  }
+  #editor:disabled { background: #fafafa; cursor: wait; }
+
+  #cursors-layer {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; overflow: hidden;
+  }
+  .remote-cursor {
+    position: absolute; width: 2px; height: 18px; transition: all .15s ease;
+    pointer-events: none;
+  }
+  .remote-label {
+    position: absolute; font-size: 10px; padding: 1px 4px; border-radius: 3px;
+    color: #fff; white-space: nowrap; pointer-events: none;
+    transform: translateY(-100%);
+  }
+
+  #log {
+    margin-top: 8px; background: #1e1e2e; color: #cdd6f4; border-radius: 8px;
+    padding: 12px; font-size: 12px; font-family: 'SF Mono', 'Consolas', monospace;
+    max-height: 180px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  }
+  #log .info { color: #89b4fa; }
+  #log .edit { color: #a6e3a1; }
+  #log .ack { color: #f9e2af; }
+  #log .warn { color: #fab387; }
+  #log .error { color: #f38ba8; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <input id="token" placeholder="JWT Token" size="30" value="">
+    <input id="docId" placeholder="Doc ID" size="36" value="">
+    <input id="wsUrl" placeholder="ws://host:port" size="24" value="ws://localhost:8083">
+    <button id="btnConnect" onclick="toggleConnect()">Connect</button>
+    <div class="sep"></div>
+    <span id="status">Disconnected</span>
+    <span id="version">v:—</span>
+    <div class="sep"></div>
+    <span id="cursor-badge"></span>
+  </div>
+
+  <div id="editor-wrap">
+    <textarea id="editor" placeholder="Connect to start editing..." disabled></textarea>
+    <div id="cursors-layer"></div>
+  </div>
+
+  <div id="log"></div>
+</div>
+
+<script>
+let ws = null;
+let version = 0;
+let content = '';
+let prevContent = '';
+let userId = 'anon';
+let remoteCursors = {};
+let isApplying = false;
+
+const $ = id => document.getElementById(id);
+const log = (msg, cls = 'info') => {
+  const el = $('log');
+  const t = new Date().toLocaleTimeString();
+  el.innerHTML += `<span class="${cls}">[${t}] ${msg}</span>\n`;
+  el.scrollTop = el.scrollHeight;
+};
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function diff(oldStr, newStr) {
+  let prefix = 0;
+  while (
+    prefix < oldStr.length && prefix < newStr.length &&
+    oldStr[prefix] === newStr[prefix]
+  ) prefix++;
+
+  let suffix = 0;
+  while (
+    suffix < oldStr.length - prefix && suffix < newStr.length - prefix &&
+    oldStr[oldStr.length - 1 - suffix] === newStr[newStr.length - 1 - suffix]
+  ) suffix++;
+
+  const oldMid = oldStr.substring(prefix, oldStr.length - suffix);
+  const newMid = newStr.substring(prefix, newStr.length - suffix);
+
+  const ops = [];
+  if (oldMid.length > 0) ops.push({ type: 'DELETE', position: prefix, length: oldMid.length });
+  if (newMid.length > 0) ops.push({ type: 'INSERT', position: prefix, text: newMid });
+  return ops;
+}
+
+function applyOps(source, ops) {
+  const arr = [...source];
+  if (!ops) return source;
+  for (const op of ops) {
+    if (op.type === 'INSERT') {
+      const pos = Math.min(op.position, arr.length);
+      arr.splice(pos, 0, ...op.text);
+    } else if (op.type === 'DELETE') {
+      const start = Math.min(op.position, arr.length);
+      const end = Math.min(start + op.length, arr.length);
+      arr.splice(start, end - start);
+    }
+  }
+  return arr.join('');
+}
+
+function setEditorValue(val) {
+  const selStart = $('editor').selectionStart;
+  const selEnd = $('editor').selectionEnd;
+  const lenDiff = val.length - $('editor').value.length;
+  isApplying = true;
+  $('editor').value = val;
+  content = val;
+  prevContent = val;
+  isApplying = false;
+  try { $('editor').setSelectionRange(selStart + lenDiff, selEnd + lenDiff); } catch(e) {}
+}
+
+function updateCursors(cursors) {
+  const layer = $('cursors-layer');
+  layer.innerHTML = '';
+  if (!cursors) { $('cursor-badge').textContent = ''; return; }
+  const badge = [];
+  for (const c of cursors) {
+    if (c.userId === userId) continue;
+    remoteCursors[c.userId] = c;
+    badge.push(`<span style="color:${c.color || '#888'}">● ${c.userId.slice(0, 6)}:${c.position}</span>`);
+
+    const lineHeight = 20;
+    const charWidth = 8.8;
+    const top = c.position * lineHeight;
+    const left = 0;
+    const el = document.createElement('div');
+    el.className = 'remote-cursor';
+    el.style.cssText = `left:${left + 16}px;top:${top + 16}px;background:${c.color || '#888'}`;
+
+    const label = document.createElement('div');
+    label.className = 'remote-label';
+    label.style.background = c.color || '#888';
+    label.textContent = c.userId.slice(0, 6);
+    el.appendChild(label);
+    layer.appendChild(el);
+  }
+  $('cursor-badge').innerHTML = badge.join(' &nbsp;');
+}
+
+function setOnline(ok) {
+  const s = $('status');
+  s.textContent = ok ? 'Connected' : 'Disconnected';
+  s.className = ok ? 'online' : 'offline';
+  $('editor').disabled = !ok;
+  $('btnConnect').textContent = ok ? 'Disconnect' : 'Connect';
+}
+
+async function toggleConnect() {
+  if (ws) { disconnect(); return; }
+  const token = $('token').value.trim();
+  const docId = $('docId').value.trim();
+  const baseUrl = $('wsUrl').value.trim().replace(/\/+$/, '');
+  if (!token || !docId) { log('Token and Doc ID required', 'warn'); return; }
+  const uri = `${baseUrl}/ws/document/${docId}?token=${encodeURIComponent(token)}`;
+
+  try {
+    ws = new WebSocket(uri);
+    ws.onopen = () => {
+      setOnline(true);
+      log('Connected', 'info');
+    };
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        handleMessage(msg);
+      } catch (e) {
+        log('Parse error: ' + e.message, 'error');
+      }
+    };
+    ws.onclose = () => {
+      setOnline(false);
+      log('Disconnected', 'warn');
+      ws = null;
+    };
+    ws.onerror = (e) => {
+      log('WebSocket error', 'error');
+    };
+  } catch (e) {
+    log('Connection failed: ' + e.message, 'error');
+  }
+}
+
+function disconnect() {
+  if (ws) { ws.close(); ws = null; }
+  setOnline(false);
+}
+
+function handleMessage(msg) {
+  switch (msg.type) {
+    case 'DOC_STATE': {
+      version = msg.version || 0;
+      content = msg.content || '';
+      setEditorValue(content);
+      $('version').textContent = `v:${version}`;
+      log(`DOC_STATE: v=${version}, length=${content.length}`, 'info');
+      break;
+    }
+    case 'DOC_UPDATE': {
+      const serverContent = msg.content;
+      const sv = msg.version;
+      if (sv != null && sv > version) version = sv;
+      if (serverContent != null && serverContent !== content) {
+        setEditorValue(serverContent);
+        $('version').textContent = `v:${version}`;
+        log(`DOC_UPDATE: v=${version}, len=${serverContent.length}`, 'edit');
+      } else {
+        $('version').textContent = `v:${version}`;
+      }
+      break;
+    }
+    case 'ACK': {
+      const v = msg.version;
+      if (v != null && v > version) version = v;
+      $('version').textContent = `v:${version}`;
+      log(`ACK: v=${v} (now ${version})`, 'ack');
+      break;
+    }
+    case 'PONG':
+      break;
+    case 'CURSOR_SYNC':
+      updateCursors(msg.cursors);
+      break;
+  }
+}
+
+$('editor').addEventListener('input', () => {
+  if (isApplying || !ws) return;
+  const val = $('editor').value;
+  const ops = diff(prevContent, val);
+  if (ops.length > 0) {
+    ws.send(JSON.stringify({ type: 'EDIT', version, ops }));
+    prevContent = val;
+  }
+});
+
+$('editor').addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') { e.preventDefault(); }
+});
+
+$('editor').addEventListener('click', () => {
+  if (!ws) return;
+  const pos = $('editor').selectionStart;
+  ws.send(JSON.stringify({ type: 'CURSOR', position: pos }));
+});
+
+// Auto-paste token from URL hash
+if (location.hash) {
+  try {
+    const p = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+    if (p.token) $('token').value = p.token;
+    if (p.docId) $('docId').value = p.docId;
+  } catch(e) {}
+}
+
+log('Ready. Enter JWT token and Doc ID, click Connect.', 'info');
+log('Tip: append #{"token":"...","docId":"..."} to URL for auto-fill', 'info');
+</script>
+</body>
+</html>

@@ -33,3 +33,6 @@ out/
 ### Environment ###
 *.env
 docker-compose.override.yml
+
+### Logs ###
+gradle-output*.log

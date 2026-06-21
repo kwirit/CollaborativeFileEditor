@@ -1,0 +1,30 @@
+> Task :common:compileJava UP-TO-DATE
+> Task :common:processResources NO-SOURCE
+> Task :common:classes UP-TO-DATE
+> Task :common:jar UP-TO-DATE
+> Task :document-service:compileJava UP-TO-DATE
+> Task :document-service:processResources UP-TO-DATE
+> Task :document-service:classes UP-TO-DATE
+> Task :document-service:resolveMainClassName UP-TO-DATE
+
+> Task :document-service:bootRun
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.6)
+
+2026-06-20T11:16:38.683+07:00  INFO 3004 --- [document-service] [           main] o.e.c.d.DocumentServiceApplication       : Starting DocumentServiceApplication using Java 21.0.10 with PID 3004 (C:\Users\kwirit\IdeaProjects\CollaborativeFileEditor\document-service\build\classes\java\main started by kwirit in C:\Users\kwirit\IdeaProjects\CollaborativeFileEditor\document-service)
+2026-06-20T11:16:38.690+07:00  INFO 3004 --- [document-service] [           main] o.e.c.d.DocumentServiceApplication       : No active profile set, falling back to 1 default profile: "default"
+2026-06-20T11:16:39.829+07:00  INFO 3004 --- [document-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data R2DBC repositories in DEFAULT mode.
+2026-06-20T11:16:40.053+07:00  INFO 3004 --- [document-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 213 ms. Found 3 R2DBC repository interfaces.
+2026-06-20T11:16:43.349+07:00  INFO 3004 --- [document-service] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-06-20T11:16:43.824+07:00  INFO 3004 --- [document-service] [           main] o.s.boot.reactor.netty.NettyWebServer    : Netty started on port 8082 (http)
+2026-06-20T11:16:43.832+07:00  INFO 3004 --- [document-service] [           main] o.e.c.d.DocumentServiceApplication       : Started DocumentServiceApplication in 5.94 seconds (process running for 6.643)
+
+> Task :document-service:bootRun FAILED
+6 actionable tasks: 1 executed, 5 up-to-date

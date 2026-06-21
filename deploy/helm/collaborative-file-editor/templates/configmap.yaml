@@ -1,0 +1,28 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-%s" $.Release.Name $name | trunc 63 | trimSuffix "-" }}-config
+  labels: {{ include "collaborative-file-editor.labels" $ | nindent 4 }}
+data:
+  PORT: {{ $svc.port | quote }}
+  SPRING_APPLICATION_NAME: {{ $name }}
+  {{- if $svc.db }}
+  DB_URL: {{ printf "r2dbc:postgresql://%s-postgresql:5432/%s" $.Release.Name $svc.db.name }}
+  DB_USERNAME: postgres
+  DB_PASSWORD: postgres
+  {{- end }}
+  {{- if eq $name "collaboration-service" }}
+  REDIS_HOST: {{ printf "%s-redis-master" $.Release.Name }}
+  REDIS_PORT: "6379"
+  {{- end }}
+  {{- if eq $name "storage-service" }}
+  S3_ENDPOINT: {{ printf "http://%s-minio:9000" $.Release.Name }}
+  S3_REGION: us-east-1
+  S3_BUCKET: {{ $svc.bucket | default "collab-files" }}
+  MAX_FILE_SIZE: 100MB
+  {{- end }}
+{{- end }}
+{{- end }}
