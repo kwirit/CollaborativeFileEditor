@@ -201,10 +201,10 @@ export default function DocumentEditorPage() {
     if (e.key === 'Enter' && !e.shiftKey) {
       const sel = window.getSelection()
       if (sel?.rangeCount) {
-        let node = sel.getRangeAt(0).startContainer
+        let node = sel.getRangeAt(0).startContainer as Node | null
         while (node && node !== editorRef.current) {
           if ((node as HTMLElement).tagName === 'LI') return
-          node = node.parentNode
+          node = node.parentNode as Node | null
         }
       }
       e.preventDefault()

@@ -37,3 +37,7 @@ export function getMe(token: string): Promise<UserResponse> {
 export function searchUserByEmail(email: string, token: string): Promise<UserResponse> {
   return apiGet<UserResponse>(`/users/search?email=${encodeURIComponent(email)}`, token)
 }
+
+export function getUserById(id: string, token: string): Promise<UserResponse> {
+  return apiGet<UserResponse>(`/users/${id}`, token)
+}

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addCollaborator, listCollaborators, removeCollaborator, type Collaborator } from '../api/documents'
-import { searchUserByEmail } from '../api/auth'
+import { getUserById, searchUserByEmail } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
 
 interface ShareModalProps {
@@ -12,18 +12,41 @@ interface ShareModalProps {
 export default function ShareModal({ documentId, ownerId, onClose }: ShareModalProps) {
   const { token, user } = useAuth()
   const [collaborators, setCollaborators] = useState<Collaborator[]>([])
+  const [usernames, setUsernames] = useState<Record<string, string>>({})
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const [foundUser, setFoundUser] = useState<{ id: string; email: string; username: string } | null>(null)
+  const cacheRef = useRef<Record<string, string>>({})
 
   const isOwner = user?.id === ownerId
+  const [ownerName, setOwnerName] = useState('')
 
   const load = useCallback(() => {
     if (!token) return
+    if (!cacheRef.current[ownerId]) {
+      getUserById(ownerId, token).then(u => {
+        cacheRef.current[ownerId] = u.username
+        setOwnerName(u.username)
+      }).catch(() => setOwnerName(ownerId))
+    } else {
+      setOwnerName(cacheRef.current[ownerId])
+    }
     listCollaborators(documentId, token)
-      .then(setCollaborators)
+      .then(async (list) => {
+        setCollaborators(list)
+        const ids = list.map(c => c.userId).filter(id => !cacheRef.current[id])
+        if (ids.length === 0) {
+          setUsernames({ ...cacheRef.current })
+        } else {
+          const results = await Promise.allSettled(ids.map(id => getUserById(id, token)))
+          results.forEach((r, i) => {
+            if (r.status === 'fulfilled') cacheRef.current[ids[i]] = r.value.username
+          })
+          setUsernames({ ...cacheRef.current })
+        }
+      })
       .catch(() => setError('Не удалось загрузить список участников'))
       .finally(() => setLoading(false))
   }, [documentId, token])
@@ -79,7 +102,7 @@ export default function ShareModal({ documentId, ownerId, onClose }: ShareModalP
 
         <div className="modal-body">
           <p className="eyebrow">Владелец</p>
-          <p className="share-owner">{user?.id === ownerId ? 'Вы' : ownerId}</p>
+          <p className="share-owner">{user?.id === ownerId ? 'Вы' : ownerName || ownerId}</p>
 
           <p className="eyebrow" style={{ marginTop: 16 }}>Участники</p>
           {loading && <p className="share-loading">Загрузка...</p>}
@@ -88,10 +111,10 @@ export default function ShareModal({ documentId, ownerId, onClose }: ShareModalP
           )}
           {!loading && collaborators.length > 0 && (
             <ul className="share-list">
-              {collaborators.map(c => (
+                  {collaborators.map(c => (
                 <li key={c.id} className="share-list-item">
                   <div>
-                    <span className="share-user-id">{c.userId}</span>
+                    <span className="share-user-id">{usernames[c.userId] || c.userId}</span>
                     <span className="share-role">{c.role}</span>
                   </div>
                   {isOwner && (
