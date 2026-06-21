@@ -11,6 +11,7 @@ export default function ProfilePage() {
   }
 
   if (!user) return <div className="page"><p>Пользователь не загружен</p></div>
+  // if (!user) return <div className="page"><p>Loading...</p></div>
 
   return (
     <div className="page">

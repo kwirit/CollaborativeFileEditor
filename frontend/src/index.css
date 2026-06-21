@@ -130,10 +130,14 @@ button:disabled {
   background: #c0392b;
 }
 
+/* ---- Layout ---- */
+
 .page--wide {
   align-items: flex-start;
   padding-top: 2rem;
 }
+
+/* ---- Buttons ---- */
 
 .btn {
   display: inline-flex;
@@ -173,9 +177,28 @@ button:disabled {
   color: #666;
 }
 
+.btn--danger {
+  background: #e74c3c;
+  color: #fff;
+}
+
+.btn--danger:hover {
+  background: #c0392b;
+}
+
 .btn--small {
   padding: 0.25rem 0.5rem;
   font-size: 0.75rem;
+}
+
+.btn--text {
+  background: none;
+  color: #4a90d9;
+  padding: 0.25rem 0;
+}
+
+.btn--text:hover {
+  text-decoration: underline;
 }
 
 /* ---- Documents app ---- */
