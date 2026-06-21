@@ -236,12 +236,17 @@ public class DocumentService {
         return documentRepository.findById(documentId)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> {
-                    if (!doc.getOwnerId().equals(userId)) {
-                        return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "Only owner can remove files"));
-                    }
-                    return documentFileRepository.deleteByDocumentIdAndId(documentId, fileId);
-                });
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+                .flatMap(doc -> documentFileRepository.findById(fileId)
+                        .switchIfEmpty(Mono.error(
+                                new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found")))
+                        .flatMap(file -> {
+                            if (!doc.getOwnerId().equals(userId) && !file.getUploadedBy().equals(userId)) {
+                                return Mono.error(new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN, "Only owner or uploader can remove files"));
+                            }
+                            return documentFileRepository.deleteByDocumentIdAndId(documentId, fileId);
+                        }));
     }
 
     private Mono<Void> checkAccess(Document doc, UUID userId) {

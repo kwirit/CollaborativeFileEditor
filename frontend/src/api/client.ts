@@ -31,7 +31,11 @@ async function request<T>(
     throw new ApiError(res.status, text)
   }
 
-  return res.json()
+  const contentType = res.headers.get('content-type')
+  if (contentType?.includes('application/json')) {
+    return res.json()
+  }
+  return undefined as T
 }
 
 export function apiPost<T>(path: string, body: unknown, token?: string) {
