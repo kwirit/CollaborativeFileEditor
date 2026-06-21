@@ -69,7 +69,6 @@ public class StorageService {
                             .key(key)
                             .contentType(contentType)
                             .contentLength((long) allBytes.length)
-                            .overrideConfiguration(c -> c.requestChecksumCalculation(software.amazon.awssdk.core.RequestChecksumCalculation.WHEN_REQUIRED))
                             .build();
                     return Mono.fromFuture(s3Client.putObject(request, AsyncRequestBody.fromBytes(allBytes)))
                             .map(response -> {
