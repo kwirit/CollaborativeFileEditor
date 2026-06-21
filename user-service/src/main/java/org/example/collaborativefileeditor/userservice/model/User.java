@@ -3,6 +3,7 @@ package org.example.collaborativefileeditor.userservice.model;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
 import org.springframework.data.domain.Persistable;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.Instant;
@@ -15,7 +16,9 @@ public class User implements Persistable<UUID> {
     private UUID id;
     private String username;
     private String email;
+    @Column("password_hash")
     private String passwordHash;
+    @Column("created_at")
     private Instant createdAt;
 
     @Transient
