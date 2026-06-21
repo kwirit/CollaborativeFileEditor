@@ -11,6 +11,7 @@ import { getMe } from '../api/auth'
 
 const TOKEN_KEY = 'auth_token'
 
+// ─── Test / dev mode: мок-сессия без бэкенда ───────────────────────────────
 const MOCK_TOKEN = 'mock-token-for-testing'
 const MOCK_USER: UserResponse = {
   id: 'guest-001',
@@ -18,6 +19,7 @@ const MOCK_USER: UserResponse = {
   email: 'guest@example.com',
   createdAt: new Date().toISOString(),
 }
+// ─────────────────────────────────────────────────────────────────────────────
 
 interface AuthContextValue {
   token: string | null
@@ -30,6 +32,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  // const [token, setTokenState] = useState<string | null>(() =>
+  //   localStorage.getItem(TOKEN_KEY),
+  // )
   const [token, setTokenState] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY) ?? MOCK_TOKEN,
   )
@@ -62,6 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     getMe(token)
       .then(setUser)
+      // .catch(() => {
+      //   localStorage.removeItem(TOKEN_KEY)
+      //   setTokenState(null)
+      // })
       .catch(() => {
         setUser(MOCK_USER)
       })
