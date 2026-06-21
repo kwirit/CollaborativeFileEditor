@@ -8,6 +8,9 @@ spring:
     multipart:
       max-file-size: ${MAX_FILE_SIZE:100MB}
       max-request-size: ${MAX_REQUEST_SIZE:100MB}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.web.servlet.MultipartAutoConfiguration
 
 s3:
   endpoint: ${S3_ENDPOINT:http://localhost:9000}
@@ -15,3 +18,7 @@ s3:
   access-key: ${S3_ACCESS_KEY:minioadmin}
   secret-key: ${S3_SECRET_KEY:minioadmin}
   bucket: ${S3_BUCKET:collab-files}
+
+jwt:
+  secret: ${JWT_SECRET:dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGRldmVsb3BtZW50IHB1cnBvc2VzIG9ubHk=}
+  expiration: ${JWT_EXPIRATION:86400000}
