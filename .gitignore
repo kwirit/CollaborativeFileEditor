@@ -34,10 +34,10 @@ out/
 *.env
 docker-compose.override.yml
 
-### Logs ###
 *.log
 *.err
 gradle-output*.log
 
 ### Secrets ###
 token.txt
+gradle-output*.log
