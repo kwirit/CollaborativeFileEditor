@@ -1,0 +1,35 @@
+> Task :common:compileJava UP-TO-DATE
+> Task :common:processResources NO-SOURCE
+> Task :common:classes UP-TO-DATE
+> Task :common:jar UP-TO-DATE
+> Task :user-service:compileJava UP-TO-DATE
+> Task :user-service:processResources UP-TO-DATE
+> Task :user-service:classes UP-TO-DATE
+> Task :user-service:resolveMainClassName UP-TO-DATE
+
+> Task :user-service:bootRun
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.6)
+
+2026-06-20T11:16:38.549+07:00  INFO 28868 --- [user-service] [           main] o.e.c.u.UserServiceApplication           : Starting UserServiceApplication using Java 21.0.10 with PID 28868 (C:\Users\kwirit\IdeaProjects\CollaborativeFileEditor\user-service\build\classes\java\main started by kwirit in C:\Users\kwirit\IdeaProjects\CollaborativeFileEditor\user-service)
+2026-06-20T11:16:38.553+07:00  INFO 28868 --- [user-service] [           main] o.e.c.u.UserServiceApplication           : No active profile set, falling back to 1 default profile: "default"
+2026-06-20T11:16:39.729+07:00  INFO 28868 --- [user-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data R2DBC repositories in DEFAULT mode.
+2026-06-20T11:16:39.939+07:00  INFO 28868 --- [user-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 198 ms. Found 1 R2DBC repository interface.
+2026-06-20T11:16:43.330+07:00  INFO 28868 --- [user-service] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-06-20T11:16:43.824+07:00  INFO 28868 --- [user-service] [           main] o.s.boot.reactor.netty.NettyWebServer    : Netty started on port 8081 (http)
+2026-06-20T11:16:43.830+07:00  INFO 28868 --- [user-service] [           main] o.e.c.u.UserServiceApplication           : Started UserServiceApplication in 6.104 seconds (process running for 6.855)
+2026-06-20T11:31:30.824+07:00  INFO 28868 --- [user-service] [     parallel-8] o.e.c.u.controller.UserController        : /me userId=1fbc6f09-9c36-4345-809c-5ebf79db02d9
+2026-06-20T12:34:27.560+07:00  INFO 28868 --- [user-service] [tor-http-nio-10] o.e.c.u.controller.UserController        : LOGIN request for email=test@test.com
+2026-06-20T12:34:27.585+07:00  INFO 28868 --- [user-service] [actor-tcp-nio-7] o.e.c.userservice.service.UserService    : LOGIN: found user test@test.com, hash=$2a$10$eNbdSsZXeog/epPtAtp1DOd.U.wi5.GUDKgpNvvFq7K5f2YYvG6ou
+2026-06-20T12:34:27.773+07:00  INFO 28868 --- [user-service] [actor-tcp-nio-7] o.e.c.userservice.service.UserService    : LOGIN: password matches=true
+2026-06-20T12:34:27.796+07:00  INFO 28868 --- [user-service] [actor-tcp-nio-7] o.e.c.u.controller.UserController        : LOGIN success for test@test.com
+
+> Task :user-service:bootRun FAILED
+6 actionable tasks: 1 executed, 5 up-to-date
