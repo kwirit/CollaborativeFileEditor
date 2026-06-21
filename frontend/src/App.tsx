@@ -3,6 +3,9 @@ import { AuthProvider } from './context/AuthContext'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProfilePage from './pages/ProfilePage'
+import DocumentsListPage from './pages/DocumentsListPage'
+import DocumentNewPage from './pages/DocumentNewPage'
+import DocumentEditorPage from './pages/DocumentEditorPage'
 import ProtectedRoute from './components/ProtectedRoute'
 
 export default function App() {
@@ -16,6 +19,30 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents"
+          element={
+            <ProtectedRoute>
+              <DocumentsListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/new"
+          element={
+            <ProtectedRoute>
+              <DocumentNewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/:id"
+          element={
+            <ProtectedRoute>
+              <DocumentEditorPage />
             </ProtectedRoute>
           }
         />

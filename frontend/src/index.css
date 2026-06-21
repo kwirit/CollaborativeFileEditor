@@ -130,6 +130,11 @@ button:disabled {
   background: #c0392b;
 }
 
+.page--wide {
+  align-items: flex-start;
+  padding-top: 2rem;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -171,4 +176,227 @@ button:disabled {
 .btn--small {
   padding: 0.25rem 0.5rem;
   font-size: 0.75rem;
+}
+
+/* ---- Documents app ---- */
+
+.docs-shell,
+.doc-new-shell {
+  min-height: 100vh;
+  padding: 32px;
+}
+
+.docs-topbar,
+.editor-appbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.docs-topbar h1,
+.docs-hero h2,
+.doc-new-card h1 {
+  margin: 0;
+  font-family: Geist, Inter, sans-serif;
+  letter-spacing: 0;
+}
+
+.docs-user,
+.docs-panel-header,
+.doc-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin-bottom: 6px;
+  color: #666;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.docs-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 28px 0;
+  padding: 32px;
+  background: #1a1a1a;
+  color: #fff;
+}
+
+.docs-hero-copy {
+  max-width: 680px;
+}
+
+.docs-hero p {
+  max-width: 620px;
+  margin-top: 10px;
+  color: #d7dce2;
+  line-height: 1.6;
+}
+
+.docs-panel {
+  background: #fff;
+  border: 1px solid #d7dce2;
+  padding: 20px;
+}
+
+.docs-panel-header {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.search-field {
+  width: min(520px, 100%);
+}
+
+.search-field input {
+  margin-top: 6px;
+  width: 100%;
+  border-radius: 6px;
+  border-color: #d7dce2;
+}
+
+.sync-pill,
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #666;
+  font-size: 0.82rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0a7a4b;
+}
+
+.inline-error {
+  margin-bottom: 12px;
+  color: #b42318;
+}
+
+.docs-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: #666;
+}
+
+.docs-empty h3 {
+  margin-bottom: 8px;
+  color: #1a1a1a;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 188px;
+  border: 1px solid #d7dce2;
+  background: #fff;
+}
+
+.doc-card-main {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.doc-card-main:hover h3 {
+  color: #0066ff;
+}
+
+.doc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  background: #e6f0ff;
+  color: #0066ff;
+  font-family: 'SF Mono', 'Consolas', monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.doc-card h3 {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.doc-card p {
+  color: #666;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.doc-card-footer {
+  justify-content: space-between;
+  border-top: 1px solid #eef1f4;
+  padding: 12px 18px;
+  color: #8a8f98;
+  font-size: 0.8rem;
+}
+
+.doc-new-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doc-new-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(720px, 100%);
+  padding: 32px;
+  background: #fff;
+  border: 1px solid #d7dce2;
+}
+
+.doc-new-card textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 0.75rem;
+  border: 1px solid #d7dce2;
+  border-radius: 8px;
+  outline: none;
+}
+
+.back-link {
+  color: #0066ff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.document-textarea {
+  width: 100%;
+  min-height: 400px;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  border: 1px solid #d7dce2;
+  outline: none;
+  resize: vertical;
+  tab-size: 2;
+  background: #fff;
 }
