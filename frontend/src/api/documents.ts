@@ -18,6 +18,19 @@ export interface DocumentUpsertRequest {
   content: string
 }
 
+export interface Collaborator {
+  id: number
+  documentId: string
+  userId: string
+  role: string
+  addedAt: string
+}
+
+export interface AddCollaboratorRequest {
+  userId: string
+  role: string
+}
+
 const MOCK_KEY = 'mock_documents_v1'
 
 const seedDocuments: DocumentDetail[] = [
@@ -170,4 +183,46 @@ export function deleteDocument(id: string, token: string): Promise<void> {
       writeMockDocuments(readMockDocuments().filter(item => item.id !== id))
     },
   )
+}
+
+export function listCollaborators(id: string, token: string): Promise<Collaborator[]> {
+  return apiGet<Collaborator[]>(`/documents/${id}/collaborators`, token)
+}
+
+export function addCollaborator(id: string, data: AddCollaboratorRequest, token: string): Promise<Collaborator> {
+  return apiPost<Collaborator>(`/documents/${id}/collaborators`, data, token)
+}
+
+export function removeCollaborator(id: string, userId: string, token: string): Promise<void> {
+  return apiDelete(`/documents/${id}/collaborators/${userId}`, token)
+}
+
+export interface FileAttachment {
+  id: number
+  documentId: string
+  fileKey: string
+  fileName: string
+  fileSize: number
+  mimeType: string
+  uploadedBy: string
+  uploadedAt: string
+}
+
+export interface AttachFileRequest {
+  fileKey: string
+  fileName: string
+  fileSize: number
+  mimeType: string
+}
+
+export function listFiles(id: string, token: string): Promise<FileAttachment[]> {
+  return apiGet<FileAttachment[]>(`/documents/${id}/files`, token)
+}
+
+export function attachFile(id: string, data: AttachFileRequest, token: string): Promise<FileAttachment> {
+  return apiPost<FileAttachment>(`/documents/${id}/files`, data, token)
+}
+
+export function detachFile(id: string, fileId: number, token: string): Promise<void> {
+  return apiDelete(`/documents/${id}/files/${fileId}`, token)
 }

@@ -23,3 +23,14 @@ CREATE TABLE IF NOT EXISTS document_collaborators (
     role VARCHAR(50) NOT NULL DEFAULT 'viewer',
     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS document_files (
+    id BIGSERIAL PRIMARY KEY,
+    document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    file_key VARCHAR(512) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_size BIGINT NOT NULL,
+    mime_type VARCHAR(127) NOT NULL DEFAULT 'application/octet-stream',
+    uploaded_by UUID NOT NULL,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

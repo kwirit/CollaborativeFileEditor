@@ -82,4 +82,11 @@ public class UserService {
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")))
                 .map(user -> new UserResponse(user.getId(), user.getUsername(), user.getEmail(), user.getCreatedAt()));
     }
+
+    public Mono<UserResponse> getByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")))
+                .map(user -> new UserResponse(user.getId(), user.getUsername(), user.getEmail(), user.getCreatedAt()));
+    }
 }

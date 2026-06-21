@@ -2,7 +2,11 @@ package org.example.collaborativefileeditor.documentservice.service;
 
 import org.example.collaborativefileeditor.documentservice.dto.*;
 import org.example.collaborativefileeditor.documentservice.model.Document;
+import org.example.collaborativefileeditor.documentservice.model.DocumentCollaborator;
+import org.example.collaborativefileeditor.documentservice.model.DocumentFile;
 import org.example.collaborativefileeditor.documentservice.model.DocumentVersion;
+import org.example.collaborativefileeditor.documentservice.repository.DocumentCollaboratorRepository;
+import org.example.collaborativefileeditor.documentservice.repository.DocumentFileRepository;
 import org.example.collaborativefileeditor.documentservice.repository.DocumentRepository;
 import org.example.collaborativefileeditor.documentservice.repository.DocumentVersionRepository;
 import org.springframework.http.HttpStatus;
@@ -13,20 +17,28 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class DocumentService {
 
     private final DocumentRepository documentRepository;
     private final DocumentVersionRepository documentVersionRepository;
+    private final DocumentCollaboratorRepository collaboratorRepository;
+    private final DocumentFileRepository documentFileRepository;
     private final DocumentEventPublisher eventPublisher;
 
     public DocumentService(DocumentRepository documentRepository,
                            DocumentVersionRepository documentVersionRepository,
+                           DocumentCollaboratorRepository collaboratorRepository,
+                           DocumentFileRepository documentFileRepository,
                            DocumentEventPublisher eventPublisher) {
         this.documentRepository = documentRepository;
         this.documentVersionRepository = documentVersionRepository;
+        this.collaboratorRepository = collaboratorRepository;
+        this.documentFileRepository = documentFileRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -44,31 +56,46 @@ public class DocumentService {
                 .thenReturn(toResponse(doc));
     }
 
-    public Mono<DocumentResponse> getById(UUID id) {
+    public Mono<DocumentResponse> getById(UUID id, UUID userId) {
         return documentRepository.findById(id)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
                 .map(this::toResponse);
     }
 
-    public Mono<String> getContent(UUID id) {
+    public Mono<String> getContent(UUID id, UUID userId) {
         return documentRepository.findById(id)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
                 .flatMap(doc -> documentVersionRepository
                         .findTopByDocumentIdOrderByVersionDesc(doc.getId()))
                 .map(DocumentVersion::getContent);
     }
 
-    public Flux<DocumentResponse> listByOwner(UUID ownerId) {
-        return documentRepository.findByOwnerIdOrderByUpdatedAtDesc(ownerId)
+    public Flux<DocumentResponse> listForUser(UUID userId) {
+        Flux<DocumentResponse> owned = documentRepository.findByOwnerIdOrderByUpdatedAtDesc(userId)
                 .map(this::toResponse);
+        Flux<DocumentResponse> shared = collaboratorRepository.findByUserId(userId)
+                .collectList()
+                .flatMapMany(collaborators -> {
+                    List<UUID> docIds = collaborators.stream()
+                            .map(DocumentCollaborator::getDocumentId)
+                            .collect(Collectors.toList());
+                    if (docIds.isEmpty()) return Flux.empty();
+                    return documentRepository.findByIdIn(docIds)
+                            .map(this::toResponse);
+                });
+        return Flux.concat(owned, shared)
+                .distinct(DocumentResponse::id);
     }
 
     public Mono<DocumentResponse> update(UUID id, String title, UUID userId) {
         return documentRepository.findById(id)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
                 .flatMap(doc -> {
                     doc.setTitle(title);
                     doc.setUpdatedAt(Instant.now());
@@ -81,6 +108,7 @@ public class DocumentService {
         return documentRepository.findById(documentId)
                 .switchIfEmpty(Mono.error(
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, createdBy).thenReturn(doc))
                 .flatMap(doc -> {
                     int nextVersion = doc.getCurrentVersion() + 1;
                     Instant now = Instant.now();
@@ -94,6 +122,97 @@ public class DocumentService {
                                     .thenReturn(new DocumentVersionResponse(
                                             savedVersion.getId(), nextVersion, now)));
                 });
+    }
+
+    public Mono<CollaboratorResponse> addCollaborator(UUID documentId, UUID userId, String role, UUID requesterId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> {
+                    if (!doc.getOwnerId().equals(requesterId)) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "Only owner can add collaborators"));
+                    }
+                    DocumentCollaborator collab = new DocumentCollaborator(null, documentId, userId, role, Instant.now());
+                    return collaboratorRepository.save(collab)
+                            .map(c -> new CollaboratorResponse(c.getId(), c.getDocumentId(), c.getUserId(), c.getRole(), c.getAddedAt()));
+                });
+    }
+
+    public Mono<Void> removeCollaborator(UUID documentId, UUID userId, UUID requesterId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> {
+                    if (!doc.getOwnerId().equals(requesterId)) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "Only owner can remove collaborators"));
+                    }
+                    return collaboratorRepository.findByDocumentId(documentId)
+                            .filter(c -> c.getUserId().equals(userId))
+                            .next()
+                            .switchIfEmpty(Mono.error(
+                                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Collaborator not found")))
+                            .flatMap(c -> collaboratorRepository.delete(c));
+                });
+    }
+
+    public Flux<CollaboratorResponse> listCollaborators(UUID documentId, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMapMany(doc -> checkAccess(doc, userId).thenMany(
+                        collaboratorRepository.findByDocumentId(documentId)
+                                .map(c -> new CollaboratorResponse(c.getId(), c.getDocumentId(), c.getUserId(), c.getRole(), c.getAddedAt()))
+                ));
+    }
+
+    public Mono<FileAttachmentResponse> attachFile(UUID documentId, String fileKey, String fileName,
+                                                     long fileSize, String mimeType, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+                .flatMap(doc -> {
+                    DocumentFile file = new DocumentFile(null, documentId, fileKey, fileName,
+                            fileSize, mimeType, userId, Instant.now());
+                    return documentFileRepository.save(file);
+                })
+                .map(f -> new FileAttachmentResponse(f.getId(), f.getDocumentId(), f.getFileKey(),
+                        f.getFileName(), f.getFileSize(), f.getMimeType(), f.getUploadedBy(), f.getUploadedAt()));
+    }
+
+    public Flux<FileAttachmentResponse> listFiles(UUID documentId, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMapMany(doc -> checkAccess(doc, userId).thenMany(
+                        documentFileRepository.findByDocumentIdOrderByUploadedAtDesc(documentId)
+                                .map(f -> new FileAttachmentResponse(f.getId(), f.getDocumentId(), f.getFileKey(),
+                                        f.getFileName(), f.getFileSize(), f.getMimeType(), f.getUploadedBy(), f.getUploadedAt()))
+                ));
+    }
+
+    public Mono<Void> detachFile(UUID documentId, Long fileId, UUID userId) {
+        return documentRepository.findById(documentId)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> {
+                    if (!doc.getOwnerId().equals(userId)) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "Only owner can remove files"));
+                    }
+                    return documentFileRepository.deleteByDocumentIdAndId(documentId, fileId);
+                });
+    }
+
+    private Mono<Void> checkAccess(Document doc, UUID userId) {
+        if (doc.getOwnerId().equals(userId)) {
+            return Mono.empty();
+        }
+        return collaboratorRepository.findByDocumentId(doc.getId())
+                .filter(c -> c.getUserId().equals(userId))
+                .next()
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied")))
+                .then();
     }
 
     private DocumentResponse toResponse(Document doc) {

@@ -5,8 +5,10 @@ import org.example.collaborativefileeditor.storageservice.config.S3Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
@@ -45,38 +47,39 @@ public class StorageService {
     public Mono<FileRef> upload(FilePart filePart) {
         String fileName = filePart.filename();
         String key = UUID.randomUUID() + "/" + fileName;
-        long contentLength = filePart.headers().getContentLength();
         String contentType = filePart.headers().getContentType() != null
                 ? filePart.headers().getContentType().toString()
                 : "application/octet-stream";
 
-        PutObjectRequest.Builder requestBuilder = PutObjectRequest.builder()
-                .bucket(props.getBucket())
-                .key(key)
-                .contentType(contentType);
-        if (contentLength > 0) {
-            requestBuilder.contentLength(contentLength);
-        }
-        PutObjectRequest request = requestBuilder.build();
-
-        Flux<ByteBuffer> byteBufferFlux = filePart.content()
-                .map(db -> {
-                    byte[] bytes = new byte[db.readableByteCount()];
-                    db.read(bytes);
-                    DataBufferUtils.release(db);
-                    return ByteBuffer.wrap(bytes);
-                });
-
-        AsyncRequestBody body = AsyncRequestBody.fromPublisher(byteBufferFlux);
-
-        return Mono.fromFuture(s3Client.putObject(request, body))
-                .map(response -> {
-                    log.info("Uploaded key={} size={} eTag={}", key, contentLength, response.eTag());
-                    return new FileRef(key, fileName, contentLength, contentType);
+        return filePart.content()
+                .reduce(
+                    new java.io.ByteArrayOutputStream(),
+                    (baos, db) -> {
+                        byte[] bytes = new byte[db.readableByteCount()];
+                        db.read(bytes);
+                        DataBufferUtils.release(db);
+                        baos.write(bytes, 0, bytes.length);
+                        return baos;
+                    }
+                )
+                .flatMap(baos -> {
+                    byte[] allBytes = baos.toByteArray();
+                    PutObjectRequest request = PutObjectRequest.builder()
+                            .bucket(props.getBucket())
+                            .key(key)
+                            .contentType(contentType)
+                            .contentLength((long) allBytes.length)
+                            .overrideConfiguration(c -> c.requestChecksumCalculation(software.amazon.awssdk.core.RequestChecksumCalculation.WHEN_REQUIRED))
+                            .build();
+                    return Mono.fromFuture(s3Client.putObject(request, AsyncRequestBody.fromBytes(allBytes)))
+                            .map(response -> {
+                                log.info("Uploaded key={} size={} eTag={}", key, allBytes.length, response.eTag());
+                                return new FileRef(key, fileName, allBytes.length, contentType);
+                            });
                 })
                 .onErrorMap(e -> {
                     log.error("Upload failed for {}", fileName, e);
-                    return new RuntimeException("Upload failed: " + e.getMessage());
+                    return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Upload failed: " + e.getMessage());
                 });
     }
 
@@ -99,7 +102,7 @@ public class StorageService {
             return Mono.empty();
         }).onErrorMap(e -> {
             log.error("Download failed for key={}", key, e);
-            return new RuntimeException("Download failed: " + e.getMessage());
+            return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Download failed: " + e.getMessage());
         });
     }
 
@@ -113,7 +116,7 @@ public class StorageService {
                 .doOnSuccess(r -> log.info("Deleted key={}", key))
                 .onErrorMap(e -> {
                     log.error("Delete failed for key={}", key, e);
-                    return new RuntimeException("Delete failed: " + e.getMessage());
+                    return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Delete failed: " + e.getMessage());
                 })
                 .then();
     }

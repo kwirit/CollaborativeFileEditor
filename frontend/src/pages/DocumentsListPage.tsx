@@ -128,7 +128,11 @@ export default function DocumentsListPage() {
                   </div>
                 </Link>
                 <div className="doc-card-footer">
-                  <span>Изменен {formatDate(document.updatedAt)}</span>
+                  <span>
+                    {document.ownerId && document.ownerId !== user?.id
+                      ? `Владелец: ${document.ownerId.slice(0, 8)}...`
+                      : `Изменен ${formatDate(document.updatedAt)}`}
+                  </span>
                   <button
                     className="btn btn--ghost btn--small"
                     onClick={() => handleDelete(document.id)}

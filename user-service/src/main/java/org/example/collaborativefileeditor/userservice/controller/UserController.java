@@ -53,4 +53,12 @@ public class UserController {
     public Mono<UserResponse> getById(@PathVariable UUID id) {
         return userService.getById(id);
     }
+
+    @GetMapping("/search")
+    public Mono<UserResponse> searchByEmail(@RequestParam("email") String email) {
+        return userService.getByEmail(email)
+                .switchIfEmpty(Mono.error(
+                        new org.springframework.web.server.ResponseStatusException(
+                                org.springframework.http.HttpStatus.NOT_FOUND, "User not found")));
+    }
 }

@@ -33,3 +33,7 @@ export function register(data: RegisterRequest): Promise<TokenResponse> {
 export function getMe(token: string): Promise<UserResponse> {
   return apiGet<UserResponse>('/users/me', token)
 }
+
+export function searchUserByEmail(email: string, token: string): Promise<UserResponse> {
+  return apiGet<UserResponse>(`/users/search?email=${encodeURIComponent(email)}`, token)
+}

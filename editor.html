@@ -107,24 +107,25 @@ function escapeHtml(s) {
 }
 
 function diff(oldStr, newStr) {
-  let prefix = 0;
+  let start = 0;
   while (
-    prefix < oldStr.length && prefix < newStr.length &&
-    oldStr[prefix] === newStr[prefix]
-  ) prefix++;
+    start < oldStr.length && start < newStr.length &&
+    oldStr[start] === newStr[start]
+  ) start++;
 
-  let suffix = 0;
+  let oldEnd = oldStr.length;
+  let newEnd = newStr.length;
   while (
-    suffix < oldStr.length - prefix && suffix < newStr.length - prefix &&
-    oldStr[oldStr.length - 1 - suffix] === newStr[newStr.length - 1 - suffix]
-  ) suffix++;
+    oldEnd > start && newEnd > start &&
+    oldStr[oldEnd - 1] === newStr[newEnd - 1]
+  ) { oldEnd--; newEnd--; }
 
-  const oldMid = oldStr.substring(prefix, oldStr.length - suffix);
-  const newMid = newStr.substring(prefix, newStr.length - suffix);
+  const oldMid = oldStr.substring(start, oldEnd);
+  const newMid = newStr.substring(start, newEnd);
 
   const ops = [];
-  if (oldMid.length > 0) ops.push({ type: 'DELETE', position: prefix, length: oldMid.length });
-  if (newMid.length > 0) ops.push({ type: 'INSERT', position: prefix, text: newMid });
+  if (oldMid.length > 0) ops.push({ type: 'DELETE', position: start, length: oldMid.length });
+  if (newMid.length > 0) ops.push({ type: 'INSERT', position: start, text: newMid });
   return ops;
 }
 
@@ -144,16 +145,22 @@ function applyOps(source, ops) {
   return arr.join('');
 }
 
-function setEditorValue(val) {
-  const selStart = $('editor').selectionStart;
-  const selEnd = $('editor').selectionEnd;
-  const lenDiff = val.length - $('editor').value.length;
-  isApplying = true;
-  $('editor').value = val;
-  content = val;
-  prevContent = val;
-  isApplying = false;
-  try { $('editor').setSelectionRange(selStart + lenDiff, selEnd + lenDiff); } catch(e) {}
+function setEditorValue(val, keepCursor) {
+  if (keepCursor) {
+    const pos = $('editor').selectionStart;
+    isApplying = true;
+    $('editor').value = val;
+    content = val;
+    prevContent = val;
+    isApplying = false;
+    try { $('editor').setSelectionRange(pos, pos); } catch(e) {}
+  } else {
+    isApplying = true;
+    $('editor').value = val;
+    content = val;
+    prevContent = val;
+    isApplying = false;
+  }
 }
 
 function updateCursors(cursors) {
@@ -237,7 +244,7 @@ function handleMessage(msg) {
     case 'DOC_STATE': {
       version = msg.version || 0;
       content = msg.content || '';
-      setEditorValue(content);
+      setEditorValue(content, false);
       $('version').textContent = `v:${version}`;
       log(`DOC_STATE: v=${version}, length=${content.length}`, 'info');
       break;
@@ -247,7 +254,7 @@ function handleMessage(msg) {
       const sv = msg.version;
       if (sv != null && sv > version) version = sv;
       if (serverContent != null && serverContent !== content) {
-        setEditorValue(serverContent);
+        setEditorValue(serverContent, true);
         $('version').textContent = `v:${version}`;
         log(`DOC_UPDATE: v=${version}, len=${serverContent.length}`, 'edit');
       } else {

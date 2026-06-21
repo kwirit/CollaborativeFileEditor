@@ -1,224 +1,319 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { getDocument, updateDocument, type DocumentDetail } from '../api/documents'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { getDocument, updateDocument } from '../api/documents'
 import { useAuth } from '../context/AuthContext'
+import ShareModal from '../components/ShareModal'
+import FileAttachmentsPanel from '../components/FileAttachmentsPanel'
 
-type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
-
-function statusText(status: SaveStatus) {
-  if (status === 'saving') return 'Сохраняем...'
-  if (status === 'saved') return 'Сохранено'
-  if (status === 'error') return 'Ошибка сохранения'
-  if (status === 'dirty') return 'Есть изменения'
-  return 'Готово'
+interface EditOp {
+  type: 'INSERT' | 'DELETE'
+  position: number
+  text?: string
+  length?: number
 }
 
-function formatTimestamp(value?: string) {
-  if (!value) return 'только что'
-  return new Intl.DateTimeFormat('ru', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
+interface RemoteCursor {
+  userId: string
+  position: number
+  color: string
+}
+
+const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c']
+
+function diff(oldStr: string, newStr: string): EditOp[] {
+  let start = 0
+  while (
+    start < oldStr.length && start < newStr.length &&
+    oldStr[start] === newStr[start]
+  ) start++
+
+  let oldEnd = oldStr.length
+  let newEnd = newStr.length
+  while (
+    oldEnd > start && newEnd > start &&
+    oldStr[oldEnd - 1] === newStr[newEnd - 1]
+  ) { oldEnd--; newEnd-- }
+
+  const oldMid = oldStr.substring(start, oldEnd)
+  const newMid = newStr.substring(start, newEnd)
+
+  const ops: EditOp[] = []
+  if (oldMid.length > 0) ops.push({ type: 'DELETE', position: start, length: oldMid.length })
+  if (newMid.length > 0) ops.push({ type: 'INSERT', position: start, text: newMid })
+  return ops
+}
+
+function getTextOffset(el: HTMLElement): number {
+  const sel = window.getSelection()
+  if (!sel || !sel.rangeCount) return 0
+  const range = sel.getRangeAt(0)
+  const pre = document.createRange()
+  pre.selectNodeContents(el)
+  pre.setEnd(range.startContainer, range.startOffset)
+  return pre.toString().length
+}
+
+function setTextOffset(el: HTMLElement, offset: number) {
+  const sel = window.getSelection()
+  if (!sel) return
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let charCount = 0
+  while (walker.nextNode()) {
+    const len = walker.currentNode.textContent?.length ?? 0
+    if (charCount + len >= offset) {
+      const range = document.createRange()
+      range.setStart(walker.currentNode, offset - charCount)
+      range.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(range)
+      return
+    }
+    charCount += len
+  }
+}
+
+function execFormat(command: string, val?: string) {
+  document.execCommand(command, false, val)
+  document.getElementById('editor-content')?.focus()
 }
 
 export default function DocumentEditorPage() {
   const { id } = useParams()
-  const { token, user } = useAuth()
   const navigate = useNavigate()
+  const { token, user } = useAuth()
+  const wsRef = useRef<WebSocket | null>(null)
   const editorRef = useRef<HTMLDivElement>(null)
-  const [document, setDocument] = useState<DocumentDetail | null>(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [status, setStatus] = useState<SaveStatus>('idle')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const versionRef = useRef(0)
+  const contentRef = useRef('')
+  const prevRef = useRef('')
+  const applyingRef = useRef(false)
+  const [connected, setConnected] = useState(false)
+  const [cursors, setCursors] = useState<RemoteCursor[]>([])
+  const [displayVersion, setDisplayVersion] = useState(0)
+  const [ownerId, setOwnerId] = useState<string | null>(null)
+  const [showShare, setShowShare] = useState(false)
+  const [docTitle, setDocTitle] = useState('')
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
+
+  const loadContent = useCallback((html: string) => {
+    contentRef.current = html
+    prevRef.current = html
+    if (editorRef.current) {
+      applyingRef.current = true
+      editorRef.current.innerHTML = html
+      applyingRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!id || !token) return
-
-    getDocument(id, token)
-      .then(result => {
-        setDocument(result)
-        setTitle(result.title)
-        setContent(result.content)
-      })
-      .catch(() => setError('Документ не найден или backend недоступен'))
-      .finally(() => setLoading(false))
-  }, [id, token])
+    getDocument(id, token).then(doc => {
+      loadContent(doc.content)
+      setDocTitle(doc.title)
+      if (doc.ownerId) setOwnerId(doc.ownerId)
+    }).catch(() => navigate('/documents', { replace: true }))
+  }, [id, token, loadContent, navigate])
 
   useEffect(() => {
-    if (!document || !id || !token || status !== 'dirty') return
+    if (!id || !token) return
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const uri = `${protocol}//${location.host}/ws/document/${id}?token=${encodeURIComponent(token)}`
+    const ws = new WebSocket(uri)
+    wsRef.current = ws
 
-    const timeoutId = window.setTimeout(() => {
-      setStatus('saving')
-      updateDocument(id, { title, content }, token)
-        .then(updated => {
-          setDocument(updated)
-          setStatus('saved')
-        })
-        .catch(() => setStatus('error'))
-    }, 650)
+    ws.onopen = () => setConnected(true)
 
-    return () => window.clearTimeout(timeoutId)
-  }, [content, document, id, status, title, token])
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data)
+        switch (msg.type) {
+          case 'DOC_STATE': {
+            const c = msg.content || ''
+            const v = msg.version || 0
+            versionRef.current = v
+            setDisplayVersion(v)
+            loadContent(c)
+            break
+          }
+          case 'DOC_UPDATE': {
+            const sc = msg.content
+            const sv = msg.version
+            if (sv != null && sv > versionRef.current) {
+              versionRef.current = sv
+              setDisplayVersion(sv)
+            }
+            if (sc != null && sc !== contentRef.current) {
+              const pos = editorRef.current ? getTextOffset(editorRef.current) : 0
+              loadContent(sc)
+              if (editorRef.current) setTextOffset(editorRef.current, pos)
+            }
+            break
+          }
+          case 'ACK': {
+            if (msg.version != null && msg.version > versionRef.current) {
+              versionRef.current = msg.version
+              setDisplayVersion(msg.version)
+            }
+            break
+          }
+          case 'CURSOR_SYNC': {
+            const cs: RemoteCursor[] = (msg.cursors || []).filter(
+              (c: RemoteCursor) => c.userId !== (user?.id ?? '')
+            )
+            setCursors(cs)
+            break
+          }
+        }
+      } catch {}
+    }
 
-  const outline = useMemo(() => {
-    const lines = content
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean)
-    return [title, ...lines.slice(0, 4)].filter(Boolean)
-  }, [content, title])
+    ws.onclose = () => { setConnected(false); wsRef.current = null }
 
-  function handleContentInput() {
-    const nextContent = editorRef.current?.innerText ?? ''
-    setContent(nextContent)
-    setStatus('dirty')
-  }
+    return () => { ws.close(); wsRef.current = null }
+  }, [id, token, user?.id, loadContent])
 
-  function handleTitleChange(nextTitle: string) {
-    setTitle(nextTitle)
-    setStatus('dirty')
-  }
+  const handleInput = useCallback(() => {
+    if (applyingRef.current || !wsRef.current || !editorRef.current) return
+    const val = editorRef.current.innerHTML
+    const ops = diff(prevRef.current, val)
+    if (ops.length > 0) {
+      wsRef.current.send(JSON.stringify({ type: 'EDIT', version: versionRef.current, ops }))
+      prevRef.current = val
+      contentRef.current = val
+      setSaveState('saving')
+    }
+  }, [])
 
-  function applyFormat(command: string, value?: string) {
+  const handleCursorMove = useCallback(() => {
+    if (!wsRef.current || !editorRef.current) return
+    wsRef.current.send(JSON.stringify({ type: 'CURSOR', position: getTextOffset(editorRef.current) }))
+  }, [])
+
+  const handleFormat = useCallback((cmd: string, val?: string) => {
     editorRef.current?.focus()
-    window.document.execCommand(command, false, value)
-    handleContentInput()
-  }
+    execFormat(cmd, val)
+    handleInput()
+  }, [handleInput])
 
-  if (loading) {
-    return <div className="editor-loading">Открываем документ...</div>
-  }
+  const handleSave = useCallback(async () => {
+    if (!id || !token) return
+    setSaveState('saving')
+    try {
+      await updateDocument(id, { title: docTitle, content: contentRef.current }, token)
+      setSaveState('saved')
+    } catch {
+      setSaveState('error')
+    }
+  }, [id, token, docTitle])
 
-  if (error || !document) {
-    return (
-      <main className="editor-error-page">
-        <h1>Не удалось открыть файл</h1>
-        <p>{error}</p>
-        <Link className="btn btn--primary" to="/documents">
-          Вернуться к документам
-        </Link>
-      </main>
-    )
-  }
+  useEffect(() => {
+    if (saveState === 'saving') {
+      const timer = setTimeout(handleSave, 1500)
+      return () => clearTimeout(timer)
+    }
+  }, [saveState, handleSave])
+
+  const cursorBadges = cursors.map(c => (
+    <span key={c.userId} className="remote-cursor-badge" style={{ color: c.color }}>
+      ● {c.userId.slice(0, 6)}
+    </span>
+  ))
+
+  const saveLabel = saveState === 'saving' ? 'Сохранение...'
+    : saveState === 'error' ? 'Ошибка'
+    : 'Сохранено'
 
   return (
-    <main className="editor-app">
-      <header className="editor-appbar">
-        <Link className="btn btn--secondary" to="/documents">
-          Файлы
-        </Link>
+    <div className="editor-app">
+      <div className="editor-appbar">
         <div className="editor-title-area">
+          <p className="eyebrow">Редактор документов</p>
           <input
-            aria-label="Название документа"
             className="editor-title-input"
-            value={title}
-            onChange={event => handleTitleChange(event.target.value)}
+            value={docTitle}
+            onChange={e => setDocTitle(e.target.value)}
+            onBlur={handleSave}
+            placeholder="Название документа"
           />
-          <span className={`save-state save-state--${status}`}>
-            {statusText(status)} · {formatTimestamp(document.updatedAt)}
-          </span>
         </div>
-        <button className="btn btn--primary" onClick={() => navigate('/documents')}>
-          Готово
-        </button>
-        <div className="avatar">{user?.username?.slice(0, 2).toUpperCase() ?? 'U'}</div>
-      </header>
-
-      <div className="format-toolbar">
-        <button type="button" onClick={() => applyFormat('undo')} title="Отменить">
-          Undo
-        </button>
-        <button type="button" onClick={() => applyFormat('redo')} title="Повторить">
-          Redo
-        </button>
-        <select onChange={event => applyFormat('fontName', event.target.value)} defaultValue="Inter">
-          <option value="Inter">Inter</option>
-          <option value="Georgia">Georgia</option>
-          <option value="Arial">Arial</option>
-          <option value="Courier New">Mono</option>
-        </select>
-        <button type="button" onClick={() => applyFormat('bold')} title="Жирный">
-          B
-        </button>
-        <button type="button" onClick={() => applyFormat('italic')} title="Курсив">
-          I
-        </button>
-        <button type="button" onClick={() => applyFormat('underline')} title="Подчеркнутый">
-          U
-        </button>
-        <button type="button" onClick={() => applyFormat('insertUnorderedList')}>
-          Список
-        </button>
-        <button type="button" onClick={() => applyFormat('justifyLeft')}>
-          Влево
-        </button>
+        <div className="editor-status">
+          <span className={`save-state save-state--${saveState}`}>{saveLabel}</span>
+          <span className="status-divider">|</span>
+          <span className={`status-dot ${connected ? 'status-dot--online' : 'status-dot--offline'}`} />
+          <span className="version-badge">v{displayVersion}</span>
+          {cursorBadges}
+        </div>
+        <div className="editor-actions">
+          <button className="btn btn--secondary btn--small" onClick={() => setShowShare(true)}>
+            Поделиться
+          </button>
+          <button className="btn btn--ghost btn--small" onClick={() => navigate('/documents')}>
+            Назад
+          </button>
+        </div>
       </div>
 
-      <section className="editor-workspace">
-        <aside className="outline-panel">
-          <h2>Структура</h2>
-          {outline.map((item, index) => (
-            <button className={index === 0 ? 'outline-item active' : 'outline-item'} key={`${item}-${index}`}>
-              <span>{index === 0 ? 'H1' : 'T'}</span>
-              {item}
-            </button>
-          ))}
-          <div className="backend-card">
-            <strong>Backend</strong>
-            <p>Реальные запросы идут в `/api/documents`. Если сервиса нет, включается localStorage mock.</p>
-          </div>
-        </aside>
+      <div className="format-toolbar">
+        <button className="fmt-btn" onClick={() => handleFormat('bold')} title="Жирный (Ctrl+B)">
+          <strong>B</strong>
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('italic')} title="Курсив (Ctrl+I)">
+          <em>I</em>
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('underline')} title="Подчеркнутый (Ctrl+U)">
+          <u>U</u>
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('strikeThrough')} title="Зачеркнутый">
+          <s>S</s>
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('formatBlock', '<h2>')} title="Заголовок">
+          H
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('formatBlock', '<p>')} title="Обычный текст">
+          ¶
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('insertUnorderedList')} title="Список">
+          • list
+        </button>
+        <span className="fmt-sep" />
+        <button className="fmt-btn" onClick={() => handleFormat('insertOrderedList')} title="Нумерованный список">
+          1. list
+        </button>
+        <div className="fmt-right">
+          <button className="fmt-btn" onClick={handleSave} title="Сохранить">
+            💾
+          </button>
+        </div>
+      </div>
 
-        <section className="document-stage">
-          <div className="ruler">
-            <span>0</span>
-            <span>2</span>
-            <span>4</span>
-            <span>6</span>
-            <span>8</span>
-            <span>10</span>
-            <span>12</span>
-          </div>
-          <article className="document-sheet">
-            <div
-              ref={editorRef}
-              className="rich-editor"
-              contentEditable
-              suppressContentEditableWarning
-              onInput={handleContentInput}
-            >
-              {content}
-            </div>
-          </article>
-        </section>
+      {showShare && id && ownerId && (
+        <ShareModal documentId={id} ownerId={ownerId} onClose={() => setShowShare(false)} />
+      )}
 
-        <aside className="inspector-panel">
-          <h2>Свойства текста</h2>
-          <dl>
-            <div>
-              <dt>Шрифт</dt>
-              <dd>Inter</dd>
-            </div>
-            <div>
-              <dt>Размер</dt>
-              <dd>16 px</dd>
-            </div>
-            <div>
-              <dt>Статус</dt>
-              <dd>{statusText(status)}</dd>
-            </div>
-          </dl>
-          <div className="code-card">
-            <span>GET /api/documents/:id</span>
-            <span>PUT /api/documents/:id</span>
-            <span>POST /api/documents</span>
-          </div>
+      <div className="editor-workspace">
+        <div className="editor-stage">
+          <div
+            id="editor-content"
+            ref={editorRef}
+            className="editor-content"
+            contentEditable
+            suppressContentEditableWarning
+            onInput={handleInput}
+            onMouseUp={handleCursorMove}
+            onKeyUp={handleCursorMove}
+            onClick={handleCursorMove}
+          />
+        </div>
+        <aside className="editor-sidebar">
+          {id && <FileAttachmentsPanel documentId={id} />}
         </aside>
-      </section>
-    </main>
+      </div>
+    </div>
   )
 }
