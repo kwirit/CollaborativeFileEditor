@@ -8,31 +8,29 @@
 ## Архитектура
 
 ```
-                   Client (браузер)
-                        │
-                   ┌────┴─────┐
-                   │  nginx   │  порт 80 — фронтенд + API gateway
-                   └────┬─────┘
-                        │
-      ┌─────────────────┼──────────────────┐
-      │                 │                  │
+                    Client (браузер)
+                         │
+                    ┌────┴─────┐
+                    │  nginx   │  порт 80 — статика + API gateway
+                    └────┬─────┘
+                         │
+      ┌──────────────────┼───────────────────┐
+      │                  │                   │
+      ▼                  ▼                   ▼
  user-service      document-service   collaboration-service
-  :8081               :8082              :8083
-      │                 │                  │
-      │            ┌────┴────┐       ┌────┴────┐
-      │            │ storage │       │  Redis  │
-      │            │ :8084   │       │ pub/sub │
-      │            │ (S3)    │       └─────────┘
-      │            └────┬────┘
-      │                 │
-      └─────────────────┼──────────────────┐
-                        │                  │
-                ┌───────┴───────┐   ┌──────┴──────┐
-                │ PostgreSQL x3 │   │    MinIO    │
-                │  users        │   │ (S3-совм.)  │
-                │  documents    │   └─────────────┘
-                │  collaboration│
-                └───────────────┘
+  :8081 (users)      :8082 (документы)    :8083 (редактирование)
+      │                  │                   │
+      │                  │                   ├── Redis ─── pub/sub
+      │                  │                   │
+      │                  ├── storage-service ─┤
+      │                  │   :8084 (файлы)    │
+      │                  │       │            │
+      │                  │       ▼            │
+      │                  │    MinIO (S3)      │
+      │                  │                    │
+      ▼                  ▼                    ▼
+  PostgreSQL          PostgreSQL           PostgreSQL
+  collab_users        collab_documents     collab_collaboration
 ```
 
 nginx раздаёт статику (React SPA) и проксирует API-запросы к нужному бэкенду.
