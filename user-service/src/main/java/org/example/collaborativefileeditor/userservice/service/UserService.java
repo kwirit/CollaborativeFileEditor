@@ -65,7 +65,7 @@ public class UserService {
                             new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
                 }))
                 .flatMap(user -> {
-                    log.info("LOGIN: found user {}, hash={}", user.getEmail(), user.getPasswordHash());
+                    log.info("LOGIN: found user {}", user.getEmail());
                     boolean matches = passwordEncoder.matches(request.password(), user.getPasswordHash());
                     log.info("LOGIN: password matches={}", matches);
                     if (!matches) {
