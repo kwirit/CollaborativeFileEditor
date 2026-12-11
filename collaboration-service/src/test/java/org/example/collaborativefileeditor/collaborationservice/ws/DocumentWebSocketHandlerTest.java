@@ -15,16 +15,21 @@ import org.springframework.web.reactive.socket.HandshakeInfo;
 import org.springframework.web.reactive.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,8 +49,13 @@ class DocumentWebSocketHandlerTest {
 
     @BeforeEach
     void setUp() {
+        ObjectMapper objectMapper = new ObjectMapper();
         handler = new DocumentWebSocketHandler(
-                collaborationService, documentClient, sessionManager, jwtUtil, new ObjectMapper());
+                collaborationService, documentClient, sessionManager, jwtUtil, objectMapper,
+                new MessageHandlerFactory(
+                        new EditMessageHandler(collaborationService),
+                        new CursorMessageHandler(collaborationService),
+                        new PingMessageHandler(objectMapper)));
     }
 
     private WebSocketSession sessionWithUri(String uri) {
@@ -151,5 +161,92 @@ class DocumentWebSocketHandlerTest {
         verify(collaborationService).updateContent(docId, "hello");
         verify(collaborationService).updateVersion(docId, 7);
         verify(session).send(any());
+    }
+
+    @Test
+    void handleMessage_whenEditType_delegatesToHandleEdit() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        Mono<Void> editResult = Mono.empty();
+        when(collaborationService.handleEdit(any(), any(), any(), any(), any())).thenReturn(editResult);
+        String text = "{\"type\":\"EDIT\",\"version\":1,\"ops\":[]}";
+
+        Object result = ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+
+        verify(collaborationService).handleEdit(
+                eq("doc1"), eq("user1"), any(CollaborationMessage.class), eq("jwt"), eq(sink));
+        assertSame(editResult, result);
+    }
+
+    @Test
+    void handleMessage_whenCursorType_delegatesToHandleCursor() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        String text = "{\"type\":\"CURSOR\",\"position\":5}";
+
+        Mono<Void> result = (Mono<Void>) ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+
+        verify(collaborationService).handleCursor(eq("doc1"), eq("user1"), any(CollaborationMessage.class));
+        result.block();
+    }
+
+    @Test
+    void handleMessage_whenPingType_emitsPong() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        List<String> emitted = new ArrayList<>();
+        sink.asFlux().subscribe(emitted::add);
+        String text = "{\"type\":\"PING\"}";
+
+        Mono<Void> result = (Mono<Void>) ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+        result.block();
+
+        assertEquals(1, emitted.size());
+        assertTrue(emitted.get(0).contains("PONG"));
+    }
+
+    @Test
+    void handleMessage_whenUnknownType_returnsEmptyWithoutCallingService() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        String text = "{\"type\":\"FOO\"}";
+
+        Mono<Void> result = (Mono<Void>) ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+
+        verify(collaborationService, never()).handleEdit(any(), any(), any(), any(), any());
+        verify(collaborationService, never()).handleCursor(any(), any(), any());
+        result.block();
+    }
+
+    @Test
+    void handleMessage_whenNullType_returnsEmptyWithoutCallingService() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        String text = "{\"type\":null}";
+
+        Mono<Void> result = (Mono<Void>) ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+
+        verify(collaborationService, never()).handleEdit(any(), any(), any(), any(), any());
+        verify(collaborationService, never()).handleCursor(any(), any(), any());
+        result.block();
+    }
+
+    @Test
+    void handleMessage_whenInvalidJson_returnsEmptyWithoutCallingService() {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
+        String text = "not-json";
+
+        Mono<Void> result = (Mono<Void>) ReflectionTestUtils.invokeMethod(handler, "handleMessage",
+                session, "doc1", "user1", text, "jwt", sink);
+
+        verify(collaborationService, never()).handleEdit(any(), any(), any(), any(), any());
+        verify(collaborationService, never()).handleCursor(any(), any(), any());
+        result.block();
     }
 }

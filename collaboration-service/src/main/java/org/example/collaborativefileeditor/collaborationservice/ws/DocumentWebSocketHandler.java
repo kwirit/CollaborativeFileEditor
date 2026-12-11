@@ -25,17 +25,20 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
     private final SessionManager sessionManager;
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final MessageHandlerFactory messageHandlerFactory;
 
     public DocumentWebSocketHandler(CollaborationService collaborationService,
                                     DocumentServiceClient documentClient,
                                     SessionManager sessionManager,
                                     JwtUtil jwtUtil,
-                                    ObjectMapper objectMapper) {
+                                    ObjectMapper objectMapper,
+                                    MessageHandlerFactory messageHandlerFactory) {
         this.collaborationService = collaborationService;
         this.documentClient = documentClient;
         this.sessionManager = sessionManager;
         this.jwtUtil = jwtUtil;
         this.objectMapper = objectMapper;
+        this.messageHandlerFactory = messageHandlerFactory;
     }
 
     @Override
@@ -109,27 +112,12 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
             CollaborationMessage msg = objectMapper.readValue(text, CollaborationMessage.class);
             if (msg.type() == null) return Mono.empty();
 
-            return switch (msg.type()) {
-                case "EDIT" -> collaborationService.handleEdit(docId, userId, msg, jwt, sink);
-                case "CURSOR" -> {
-                    collaborationService.handleCursor(docId, userId, msg);
-                    yield Mono.empty();
-                }
-                case "PING" -> {
-                    try {
-                        String pong = objectMapper.writeValueAsString(
-                                new CollaborationMessage("PONG", null, null, null, null, null));
-                        sink.tryEmitNext(pong);
-                    } catch (Exception e) {
-                        log.error("Failed to serialize PONG", e);
-                    }
-                    yield Mono.empty();
-                }
-                default -> {
-                    log.warn("Unknown message type: {}", msg.type());
-                    yield Mono.empty();
-                }
-            };
+            MessageHandler handler = messageHandlerFactory.getHandler(msg.type());
+            if (handler == null) {
+                log.warn("Unknown message type: {}", msg.type());
+                return Mono.empty();
+            }
+            return handler.handle(new MessageContext(docId, userId, msg, jwt, sink));
         } catch (Exception e) {
             log.error("Failed to parse message: {}", text, e);
             return Mono.empty();
