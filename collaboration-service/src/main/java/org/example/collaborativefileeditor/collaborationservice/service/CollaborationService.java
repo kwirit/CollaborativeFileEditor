@@ -53,19 +53,7 @@ public class CollaborationService {
                         return Mono.empty();
                     }
 
-                    List<EditOperation> opsToApply;
-                    if (clientVersion < currentVersion) {
-                        List<EditOperation> againstOps = collectHistory(docId, clientVersion);
-                        if (!againstOps.isEmpty()) {
-                            log.info("Transforming {} ops from version {} to {} against {} history ops",
-                                    initialOps.size(), clientVersion, currentVersion, againstOps.size());
-                            opsToApply = OperationalTransform.transform(initialOps, againstOps);
-                        } else {
-                            opsToApply = initialOps;
-                        }
-                    } else {
-                        opsToApply = initialOps;
-                    }
+                    List<EditOperation> opsToApply = resolveOpsToApply(docId, initialOps, clientVersion, currentVersion);
 
                     String currentContent = documentContent.get(docId);
                     if (currentContent == null) {
@@ -76,6 +64,20 @@ public class CollaborationService {
                     return applyAndSave(docId, userId, opsToApply, currentContent,
                             currentVersion, jwt, sink);
                 });
+    }
+
+    private List<EditOperation> resolveOpsToApply(String docId, List<EditOperation> initialOps,
+                                                  int clientVersion, int currentVersion) {
+        if (clientVersion >= currentVersion) {
+            return initialOps;
+        }
+        List<EditOperation> againstOps = collectHistory(docId, clientVersion);
+        if (againstOps.isEmpty()) {
+            return initialOps;
+        }
+        log.info("Transforming {} ops from version {} to {} against {} history ops",
+                initialOps.size(), clientVersion, currentVersion, againstOps.size());
+        return OperationalTransform.transform(initialOps, againstOps);
     }
 
     private Mono<Void> applyAndSave(String docId, String userId, List<EditOperation> opsToApply,
