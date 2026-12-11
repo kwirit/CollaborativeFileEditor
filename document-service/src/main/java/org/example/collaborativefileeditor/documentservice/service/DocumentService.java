@@ -57,18 +57,12 @@ public class DocumentService {
     }
 
     public Mono<DocumentResponse> getById(UUID id, UUID userId) {
-        return documentRepository.findById(id)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+        return findDocumentByIdWithAccess(id, userId)
                 .map(this::toResponse);
     }
 
     public Mono<String> getContent(UUID id, UUID userId) {
-        return documentRepository.findById(id)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+        return findDocumentByIdWithAccess(id, userId)
                 .flatMap(doc -> documentVersionRepository
                         .findTopByDocumentIdOrderByVersionDesc(doc.getId()))
                 .map(DocumentVersion::getContent);
@@ -92,10 +86,7 @@ public class DocumentService {
     }
 
     public Mono<DocumentResponse> update(UUID id, String title, UUID userId) {
-        return documentRepository.findById(id)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+        return findDocumentByIdWithAccess(id, userId)
                 .flatMap(doc -> {
                     doc.setTitle(title);
                     doc.setUpdatedAt(Instant.now());
@@ -105,10 +96,7 @@ public class DocumentService {
     }
 
     public Mono<DocumentVersionResponse> saveVersion(UUID documentId, String content, UUID createdBy) {
-        return documentRepository.findById(documentId)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> checkAccess(doc, createdBy).thenReturn(doc))
+        return findDocumentByIdWithAccess(documentId, createdBy)
                 .flatMap(doc -> {
                     int nextVersion = doc.getCurrentVersion() + 1;
                     Instant now = Instant.now();
@@ -156,21 +144,15 @@ public class DocumentService {
     }
 
     public Flux<CollaboratorResponse> listCollaborators(UUID documentId, UUID userId) {
-        return documentRepository.findById(documentId)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMapMany(doc -> checkAccess(doc, userId).thenMany(
-                        collaboratorRepository.findByDocumentId(documentId)
-                                .map(c -> new CollaboratorResponse(c.getId(), c.getDocumentId(), c.getUserId(), c.getRole(), c.getAddedAt()))
-                ));
+        return findDocumentByIdWithAccess(documentId, userId).flatMapMany(
+                doc -> collaboratorRepository.findByDocumentId(documentId)
+                        .map(c -> new CollaboratorResponse(c.getId(), c.getDocumentId(), c.getUserId(), c.getRole(), c.getAddedAt()))
+        );
     }
 
     public Mono<FileAttachmentResponse> attachFile(UUID documentId, String fileKey, String fileName,
                                                      long fileSize, String mimeType, UUID userId) {
-        return documentRepository.findById(documentId)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc))
+        return findDocumentByIdWithAccess(documentId, userId)
                 .flatMap(doc -> {
                     DocumentFile file = new DocumentFile(null, documentId, fileKey, fileName,
                             fileSize, mimeType, userId, Instant.now());
@@ -181,14 +163,11 @@ public class DocumentService {
     }
 
     public Flux<FileAttachmentResponse> listFiles(UUID documentId, UUID userId) {
-        return documentRepository.findById(documentId)
-                .switchIfEmpty(Mono.error(
-                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
-                .flatMapMany(doc -> checkAccess(doc, userId).thenMany(
-                        documentFileRepository.findByDocumentIdOrderByUploadedAtDesc(documentId)
-                                .map(f -> new FileAttachmentResponse(f.getId(), f.getDocumentId(), f.getFileKey(),
-                                        f.getFileName(), f.getFileSize(), f.getMimeType(), f.getUploadedBy(), f.getUploadedAt()))
-                ));
+        return findDocumentByIdWithAccess(documentId, userId).flatMapMany(
+                doc -> documentFileRepository.findByDocumentIdOrderByUploadedAtDesc(documentId)
+                        .map(f -> new FileAttachmentResponse(f.getId(), f.getDocumentId(), f.getFileKey(),
+                                f.getFileName(), f.getFileSize(), f.getMimeType(), f.getUploadedBy(), f.getUploadedAt()))
+        );
     }
 
     public Mono<Void> detachFile(UUID documentId, Long fileId, UUID userId) {
@@ -201,6 +180,13 @@ public class DocumentService {
                     }
                     return documentFileRepository.deleteByDocumentIdAndId(documentId, fileId);
                 });
+    }
+
+    private Mono<Document> findDocumentByIdWithAccess(UUID id, UUID userId) {
+        return documentRepository.findById(id)
+                .switchIfEmpty(Mono.error(
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found")))
+                .flatMap(doc -> checkAccess(doc, userId).thenReturn(doc));
     }
 
     private Mono<Void> checkAccess(Document doc, UUID userId) {
