@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,21 +23,18 @@ class MessageHandlerTest {
 
     private final CollaborationService collaborationService = mock(CollaborationService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private final EditMessageHandler editHandler = new EditMessageHandler(collaborationService);
-    private final CursorMessageHandler cursorHandler = new CursorMessageHandler(collaborationService);
     private final PingMessageHandler pingHandler = new PingMessageHandler(objectMapper);
     private final MessageHandlerFactory factory =
-            new MessageHandlerFactory(editHandler, cursorHandler, pingHandler);
+            new MessageHandlerFactory(collaborationService, pingHandler);
 
     @Test
-    void getHandler_whenEdit_returnsEditHandler() {
-        assertSame(editHandler, factory.getHandler("EDIT"));
+    void getHandler_whenEdit_returnsNonNullHandler() {
+        assertNotNull(factory.getHandler("EDIT"));
     }
 
     @Test
-    void getHandler_whenCursor_returnsCursorHandler() {
-        assertSame(cursorHandler, factory.getHandler("CURSOR"));
+    void getHandler_whenCursor_returnsNonNullHandler() {
+        assertNotNull(factory.getHandler("CURSOR"));
     }
 
     @Test
@@ -54,7 +52,7 @@ class MessageHandlerTest {
         MessageContext ctx = ctx("EDIT", "{\"type\":\"EDIT\",\"version\":1,\"ops\":[]}");
         when(collaborationService.handleEdit(any(), any(), any(), any(), any())).thenReturn(Mono.empty());
 
-        Mono<Void> result = editHandler.handle(ctx);
+        Mono<Void> result = factory.getHandler("EDIT").handle(ctx);
 
         verify(collaborationService).handleEdit(
                 ctx.docId(), ctx.userId(), ctx.message(), ctx.jwt(), ctx.sink());
@@ -65,7 +63,7 @@ class MessageHandlerTest {
     void handle_whenCursorMessage_callsHandleCursor() throws Exception {
         MessageContext ctx = ctx("CURSOR", "{\"type\":\"CURSOR\",\"position\":3}");
 
-        Mono<Void> result = cursorHandler.handle(ctx);
+        Mono<Void> result = factory.getHandler("CURSOR").handle(ctx);
 
         verify(collaborationService).handleCursor(ctx.docId(), ctx.userId(), ctx.message());
         result.block();

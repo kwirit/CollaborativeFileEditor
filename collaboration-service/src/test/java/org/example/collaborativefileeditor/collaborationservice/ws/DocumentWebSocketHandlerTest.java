@@ -53,8 +53,7 @@ class DocumentWebSocketHandlerTest {
         handler = new DocumentWebSocketHandler(
                 collaborationService, documentClient, sessionManager, jwtUtil, objectMapper,
                 new MessageHandlerFactory(
-                        new EditMessageHandler(collaborationService),
-                        new CursorMessageHandler(collaborationService),
+                        collaborationService,
                         new PingMessageHandler(objectMapper)));
     }
 
