@@ -54,45 +54,53 @@ public class DocumentWebSocketHandler implements WebSocketHandler {
 
             sessionManager.register(docId, uid, sink::tryEmitNext);
 
-            return documentClient.getContent(UUID.fromString(docId), token)
-                    .flatMap(content -> {
-                        collaborationService.updateContent(docId, content);
-                        return documentClient.getCurrentVersion(UUID.fromString(docId), token)
-                                .map(version -> {
-                                    collaborationService.updateVersion(docId, version);
-                                    return new DocumentState(content, version);
-                                });
-                    })
-                    .defaultIfEmpty(new DocumentState("", 0))
-                    .flatMap(state -> {
-                        try {
-                            String docState = objectMapper.writeValueAsString(
-                                    new CollaborationMessage("DOC_STATE", state.version, null,
-                                            null, null, null, state.content));
-                            sink.tryEmitNext(docState);
-                        } catch (Exception e) {
-                            log.error("Failed to send initial state", e);
-                        }
-
-                        Mono<Void> input = session.receive()
-                                .map(WebSocketMessage::getPayloadAsText)
-                                .flatMap(text -> handleMessage(session, docId, uid, text, token, sink))
-                                .then();
-
-                        Mono<Void> output = session.send(
-                                sink.asFlux().map(session::textMessage)
-                        );
-
-                        return Mono.when(input, output)
-                                .doFinally(sig -> {
-                                    log.info("Session closed: doc={} user={}", docId, uid);
-                                    sessionManager.unregister(docId, uid);
-                                });
-                    });
+            return joinSession(session, docId, uid, token, sink);
         }).onErrorResume(e -> {
             log.warn("JWT validation failed: {}", e.getMessage());
             return session.close();
         });
+    }
+
+    private Mono<Void> joinSession(WebSocketSession session, String docId, String uid,
+                                   String token, Sinks.Many<String> sink) {
+        return documentClient.getContent(UUID.fromString(docId), token)
+                .flatMap(content -> {
+                    collaborationService.updateContent(docId, content);
+                    return documentClient.getCurrentVersion(UUID.fromString(docId), token)
+                            .map(version -> {
+                                collaborationService.updateVersion(docId, version);
+                                return new DocumentState(content, version);
+                            });
+                })
+                .defaultIfEmpty(new DocumentState("", 0))
+                .flatMap(state -> streamMessages(session, docId, uid, token, state, sink));
+    }
+
+    private Mono<Void> streamMessages(WebSocketSession session, String docId, String uid,
+                                      String token, DocumentState state, Sinks.Many<String> sink) {
+        try {
+            String docState = objectMapper.writeValueAsString(
+                    new CollaborationMessage("DOC_STATE", state.version, null,
+                            null, null, null, state.content));
+            sink.tryEmitNext(docState);
+        } catch (Exception e) {
+            log.error("Failed to send initial state", e);
+        }
+
+        Mono<Void> input = session.receive()
+                .map(WebSocketMessage::getPayloadAsText)
+                .flatMap(text -> handleMessage(session, docId, uid, text, token, sink))
+                .then();
+
+        Mono<Void> output = session.send(
+                sink.asFlux().map(session::textMessage)
+        );
+
+        return Mono.when(input, output)
+                .doFinally(sig -> {
+                    log.info("Session closed: doc={} user={}", docId, uid);
+                    sessionManager.unregister(docId, uid);
+                });
     }
 
     private Mono<Void> handleMessage(WebSocketSession session, String docId, String userId,
