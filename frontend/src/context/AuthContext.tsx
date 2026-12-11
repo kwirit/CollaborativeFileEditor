@@ -67,10 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     getMe(token)
       .then(setUser)
-      // .catch(() => {
-      //   localStorage.removeItem(TOKEN_KEY)
-      //   setTokenState(null)
-      // })
+      .catch(() => {
+        localStorage.removeItem(TOKEN_KEY)
+        setTokenState(null)
+      })
       .catch(() => {
         setUser(MOCK_USER)
       })
