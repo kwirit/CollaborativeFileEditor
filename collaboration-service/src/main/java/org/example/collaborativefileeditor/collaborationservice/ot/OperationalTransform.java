@@ -34,15 +34,15 @@ public class OperationalTransform {
         return switch (against.type()) {
             case INSERT -> {
                 int j = against.position();
-                int tl = against.text().length();
+                int textLength = against.text().length();
                 if (i < j) yield new EditOperation(OperationType.INSERT, i, text, 0);
-                else yield new EditOperation(OperationType.INSERT, i + tl, text, 0);
+                else yield new EditOperation(OperationType.INSERT, i + textLength, text, 0);
             }
             case DELETE -> {
                 int j = against.position();
-                int l = against.length();
+                int deleteLength = against.length();
                 if (i <= j) yield new EditOperation(OperationType.INSERT, i, text, 0);
-                else yield new EditOperation(OperationType.INSERT, Math.max(j, i - l), text, 0);
+                else yield new EditOperation(OperationType.INSERT, Math.max(j, i - deleteLength), text, 0);
             }
         };
     }
