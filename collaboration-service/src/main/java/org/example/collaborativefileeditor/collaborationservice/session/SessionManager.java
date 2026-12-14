@@ -5,16 +5,17 @@ import org.example.collaborativefileeditor.common.dto.CursorPosition;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 
 @Component
 public class SessionManager {
 
-    private final Map<String, Map<String, SinkEntry>> docSessions = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, Consumer<String>>> docSessions = new ConcurrentHashMap<>();
     private final Map<String, Map<String, CursorPosition>> docCursors = new ConcurrentHashMap<>();
 
-    public void register(String docId, String userId, SinkEntry sink) {
+    public void register(String docId, String userId, Consumer<String> sink) {
         docSessions.computeIfAbsent(docId, k -> new ConcurrentHashMap<>()).put(userId, sink);
     }
 
@@ -34,7 +35,7 @@ public class SessionManager {
         if (sessions != null) {
             sessions.forEach((userId, sink) -> {
                 if (!userId.equals(excludeUserId)) {
-                    sink.tryEmitNext(message);
+                    sink.accept(message);
                 }
             });
         }
